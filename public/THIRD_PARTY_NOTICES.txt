@@ -1,0 +1,4 @@
+Crash Test Lab includes Playgama Bridge (@playgama/bridge), licensed under the GNU Lesser General Public License v3.0 or later (LGPL-3.0-or-later).
+
+Source and license: https://github.com/Playgama/bridge
+The SDK is installed as an npm dependency and bundled into the production build.
