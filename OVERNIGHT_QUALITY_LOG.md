@@ -25,7 +25,7 @@
 - **Next highest-priority candidate:** Instrument reset/disposal boundaries in the physics and debris lifecycle, then assert bounded live debris/body counts across repeated runs if those counts can be exposed without adding production-only test hooks.
 
 
-## 2026-12-26 03:05 IST — Arena rebuild GPU-resource lifecycle
+## 2026-12-26 03:01 IST — Arena rebuild GPU-resource lifecycle
 
 - **Problem found:** Each arena rebuild creates a canvas-backed title-label texture. The reset path disposed mesh geometry but did not dispose the label texture, allowing GPU texture allocations to accumulate across repeated vehicle/arena changes.
 - **Change made:** Dispose MeshBasicMaterial.map for arena meshes during reset (the per-arena label texture); leave shared cached materials intact. Added QA-only renderer geometry/texture counters and a browser regression that cycles all six arenas repeatedly and checks resource counts remain bounded.
