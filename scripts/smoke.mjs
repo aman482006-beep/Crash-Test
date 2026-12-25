@@ -26,12 +26,14 @@ try {
   // Rebuilding arenas repeatedly must not retain each arena's CanvasTexture.
   for (let i=0;i<arenaCount;i++) await page.locator('[data-arena="'+i+'"]').click();
   await page.waitForTimeout(700);
-  const beforeArenaSoak = await page.locator('#game').evaluate(el => ({ geometries:Number(el.dataset.renderGeometries), textures:Number(el.dataset.renderTextures) }));
+  const beforeArenaSoak = await page.locator('#game').evaluate(el => ({ geometries:Number(el.dataset.renderGeometries), textures:Number(el.dataset.renderTextures), bodies:Number(el.dataset.physicsBodies), colliders:Number(el.dataset.physicsColliders) }));
   for (let pass=0;pass<3;pass++) for (let i=0;i<arenaCount;i++) await page.locator('[data-arena="'+i+'"]').click();
   await page.waitForTimeout(700);
-  const afterArenaSoak = await page.locator('#game').evaluate(el => ({ geometries:Number(el.dataset.renderGeometries), textures:Number(el.dataset.renderTextures) }));
+  const afterArenaSoak = await page.locator('#game').evaluate(el => ({ geometries:Number(el.dataset.renderGeometries), textures:Number(el.dataset.renderTextures), bodies:Number(el.dataset.physicsBodies), colliders:Number(el.dataset.physicsColliders) }));
   if (!Number.isFinite(beforeArenaSoak.textures) || !Number.isFinite(afterArenaSoak.textures)) throw new Error('Renderer resource diagnostics were not exposed in QA mode.');
   if (afterArenaSoak.textures > beforeArenaSoak.textures + 1) throw new Error('Arena rebuild retained GPU textures: before='+JSON.stringify(beforeArenaSoak)+' after='+JSON.stringify(afterArenaSoak));
+  if (!Number.isFinite(beforeArenaSoak.bodies) || !Number.isFinite(afterArenaSoak.bodies) || !Number.isFinite(beforeArenaSoak.colliders) || !Number.isFinite(afterArenaSoak.colliders)) throw new Error('Rapier resource diagnostics were not exposed in QA mode.');
+  if (afterArenaSoak.bodies > beforeArenaSoak.bodies + 1 || afterArenaSoak.colliders > beforeArenaSoak.colliders + 1) throw new Error('Arena rebuild retained physics resources: before='+JSON.stringify(beforeArenaSoak)+' after='+JSON.stringify(afterArenaSoak));
   // Geometry counts can fluctuate as arena meshes are recreated; do not treat them as a leak signal here.
   await page.locator('[data-car="5"]').click();
   await page.locator('[data-arena="2"]').click();
