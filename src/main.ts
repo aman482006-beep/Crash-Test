@@ -418,7 +418,7 @@ function updatePhysics(dt:number) {
  }
  if(scoreTimer>=0) {scoreTimer=Math.max(0,(resultDueAt-performance.now())/1000);if(performance.now()>=resultDueAt)finishResult();}
  for(const d of debris) {
-  if(d.life<999) {d.life-=dt;if(d.life<=0){world.removeRigidBody(d.body);scene.remove(d.mesh);d.mesh.geometry.dispose();}}
+  if(d.life<999) {d.life-=dt;if(d.life<=0){world.removeRigidBody(d.body);scene.remove(d.mesh);d.mesh.geometry.dispose();continue;}}
   const p=d.body.translation(),q=d.body.rotation();d.mesh.position.set(p.x,p.y,p.z);d.mesh.quaternion.set(q.x,q.y,q.z,q.w);
  }
  debris=debris.filter(d=>d.life>0);
