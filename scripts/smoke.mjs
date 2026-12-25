@@ -26,7 +26,7 @@ try {
   const resultVisible = await page.locator('#result').evaluate(el => el.classList.contains('show'));
   await page.screenshot({ path: 'smoke-test.png', fullPage: false });
   if (!resultVisible) {
-    const debug = await page.locator('#game').evaluate(el => ({ launched: el.dataset.launched, z: el.dataset.carZ, speed: el.dataset.carSpeed, impact: el.dataset.impactHandled, result: el.dataset.resultShown }));
+    const debug = await page.locator('#game').evaluate(el => ({ launched: el.dataset.launched, x: el.dataset.carX, y: el.dataset.carY, z: el.dataset.carZ, speed: el.dataset.carSpeed, approach: el.dataset.lastApproach, impact: el.dataset.impactHandled, result: el.dataset.resultShown }));
     throw new Error('Crash test did not reach the results state. Runtime telemetry: ' + JSON.stringify(debug));
   }
   if (errors.length) throw new Error('Browser runtime errors: ' + errors.join(' | '));
