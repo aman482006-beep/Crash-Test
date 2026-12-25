@@ -52,7 +52,7 @@ let scene:THREE.Scene, camera:THREE.PerspectiveCamera, renderer:THREE.WebGLRende
 let carModel:CarModel, targets:Target[] = [], arenaBodies:RAPIER.RigidBody[] = [], arenaMeshes:THREE.Object3D[] = [], debris:Debris[] = [];
 let launched = false, impactHandled = false, resultShown = false, elapsed = 0, scoreTimer = -1, impactValue = 0, pendingImpactSpeed = 0, lastApproachSpeed = 0;
 let steering = 0, slowMotion = 1, impactFlash = 0, audioCtx:AudioContext|null = null;
-let fixedAccumulator = 0, lastTime = 0, shake = 0, launchStartedAt = 0;
+let fixedAccumulator = 0, lastTime = 0, shake = 0, launchStartedAt = 0, resultDueAt = 0;
 const materialCache = new Map<string,THREE.MeshStandardMaterial>();
 const clock = new THREE.Clock();
 
@@ -314,7 +314,7 @@ function registerImpact(speed:number) {
  impactHandled=true;
  pendingImpactSpeed=Math.max(speed,lastApproachSpeed);
  impactValue=0;
- scoreTimer=.85;
+ scoreTimer=.85;resultDueAt=performance.now()+850;
  slowMotion=.27;
  shake=Math.min(1.2,speed/26);
  impactFlash=.65;
@@ -364,7 +364,7 @@ function updatePhysics(dt:number) {
   if(elapsed>7.5&&!impactHandled)registerImpact(speed);
   if(p.y < -5 || Math.abs(p.x)>18) {carBody.setTranslation({x:0,y:.55,z:-7},true);carBody.setLinvel({x:0,y:0,z:0},true);registerImpact(speed);}
  }
- if(scoreTimer>=0) {scoreTimer-=dt;if(scoreTimer<=0)finishResult();}
+ if(scoreTimer>=0) {scoreTimer=Math.max(0,(resultDueAt-performance.now())/1000);if(performance.now()>=resultDueAt)finishResult();}
  for(const d of debris) {
   if(d.life<999) {d.life-=dt;if(d.life<=0){world.removeRigidBody(d.body);scene.remove(d.mesh);d.mesh.geometry.dispose();}}
   const p=d.body.translation(),q=d.body.rotation();d.mesh.position.set(p.x,p.y,p.z);d.mesh.quaternion.set(q.x,q.y,q.z,q.w);
@@ -372,7 +372,7 @@ function updatePhysics(dt:number) {
  debris=debris.filter(d=>d.life>0);
  const p=carBody.translation(),q=carBody.rotation();
  carModel.root.position.set(p.x,p.y,p.z);carModel.root.quaternion.set(q.x,q.y,q.z,q.w);
- const runtimeGame=$('game');runtimeGame.dataset.launched=String(launched);runtimeGame.dataset.carZ=p.z.toFixed(2);runtimeGame.dataset.carSpeed=Math.hypot(carBody.linvel().x,carBody.linvel().y,carBody.linvel().z).toFixed(2);runtimeGame.dataset.impactHandled=String(impactHandled);runtimeGame.dataset.resultShown=String(resultShown);runtimeGame.dataset.carX=p.x.toFixed(2);runtimeGame.dataset.carY=p.y.toFixed(2);runtimeGame.dataset.lastApproach=lastApproachSpeed.toFixed(2);runtimeGame.dataset.elapsed=elapsed.toFixed(2);runtimeGame.dataset.wallElapsed=((performance.now()-launchStartedAt)/1000).toFixed(2);
+ const runtimeGame=$('game');runtimeGame.dataset.launched=String(launched);runtimeGame.dataset.carZ=p.z.toFixed(2);runtimeGame.dataset.carSpeed=Math.hypot(carBody.linvel().x,carBody.linvel().y,carBody.linvel().z).toFixed(2);runtimeGame.dataset.impactHandled=String(impactHandled);runtimeGame.dataset.resultShown=String(resultShown);runtimeGame.dataset.carX=p.x.toFixed(2);runtimeGame.dataset.carY=p.y.toFixed(2);runtimeGame.dataset.lastApproach=lastApproachSpeed.toFixed(2);runtimeGame.dataset.elapsed=elapsed.toFixed(2);runtimeGame.dataset.wallElapsed=((performance.now()-launchStartedAt)/1000).toFixed(2);runtimeGame.dataset.resultWait=((resultDueAt-performance.now())/1000).toFixed(2);
  const vel=carBody.linvel(),speed=Math.hypot(vel.x,vel.y,vel.z);
  for(const wheel of carModel.wheels)wheel.rotation.x+=speed*dt*1.1;
  if(slowMotion<1){slowMotion=Math.min(1,slowMotion+dt*1.5);}
