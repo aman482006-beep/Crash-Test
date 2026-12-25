@@ -22,7 +22,7 @@ Requires Node.js 20 or newer.
     npm install
     npm run dev
 
-The official Bridge SDK uses its mock platform automatically in a local browser, so the game can be tested without a Playgama account or platform upload.
+The official Bridge SDK provides a mock platform for local development. The automated browser test opens the game with the supported platform_id=mock query parameter, so it tests Bridge lifecycle and storage without a Playgama account or platform upload.
 
 ## Production build
 
