@@ -377,6 +377,8 @@ function registerImpact(speed:number) {
 }
 function finishResult() {
  if(resultShown)return;resultShown=true;launched=false;slowMotion=1;
+ // Restore selection controls after the run so Change Test remains usable on touch screens.
+ $('game').classList.remove('is-driving');
  const destruction=countDestroyed();
  impactValue=Math.round(pendingImpactSpeed*pendingImpactSpeed*5.2+launchPower*18+destruction*260+cars[selectedCar].mass/25);
  credits+=Math.max(25,Math.round(impactValue/45)+destruction*10);
@@ -444,13 +446,19 @@ function initUI() {
  const press=(id:string,dir:number)=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();steering=dir;});b.addEventListener('pointerup',()=>{if(steering===dir)steering=0;});b.addEventListener('pointerleave',()=>{if(steering===dir)steering=0;});b.addEventListener('pointercancel',()=>{if(steering===dir)steering=0;});b.addEventListener('lostpointercapture',()=>{if(steering===dir)steering=0;});};
  press('left-steer',-1);press('right-steer',1);
  window.addEventListener('keydown',e=>{
+  const target=e.target as HTMLElement|null;
+  if(target && (target.tagName==='INPUT'||target.tagName==='TEXTAREA'||target.isContentEditable))return;
   if(['Space','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
   if(e.code==='Space'||e.code==='KeyW')launch();
   if(e.code==='KeyR')rebuildTest();
   if(e.code==='ArrowLeft'||e.code==='KeyA')steering=-1;
   if(e.code==='ArrowRight'||e.code==='KeyD')steering=1;
  });
- window.addEventListener('keyup',e=>{if(['ArrowLeft','KeyA','ArrowRight','KeyD'].includes(e.code))steering=0;});
+ window.addEventListener('keyup',e=>{
+  const target=e.target as HTMLElement|null;
+  if(target && (target.tagName==='INPUT'||target.tagName==='TEXTAREA'||target.isContentEditable))return;
+  if(['ArrowLeft','KeyA','ArrowRight','KeyD'].includes(e.code))steering=0;
+ });
  try {credits=Number(localStorage.getItem('ctl-credits'))||credits;best=Number(localStorage.getItem('ctl-best'))||best;}catch{}
  $('credits').textContent=credits.toLocaleString();$('best').textContent=best.toLocaleString();
 }
