@@ -363,6 +363,7 @@ function updatePhysics(dt:number) {
  debris=debris.filter(d=>d.life>0);
  const p=carBody.translation(),q=carBody.rotation();
  carModel.root.position.set(p.x,p.y,p.z);carModel.root.quaternion.set(q.x,q.y,q.z,q.w);
+ const runtimeGame=$('game');runtimeGame.dataset.launched=String(launched);runtimeGame.dataset.carZ=p.z.toFixed(2);runtimeGame.dataset.carSpeed=Math.hypot(carBody.linvel().x,carBody.linvel().y,carBody.linvel().z).toFixed(2);runtimeGame.dataset.impactHandled=String(impactHandled);runtimeGame.dataset.resultShown=String(resultShown);
  const vel=carBody.linvel(),speed=Math.hypot(vel.x,vel.y,vel.z);
  for(const wheel of carModel.wheels)wheel.rotation.x+=speed*dt*1.1;
  if(slowMotion<1){slowMotion=Math.min(1,slowMotion+dt*1.5);}
