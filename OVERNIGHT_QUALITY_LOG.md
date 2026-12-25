@@ -23,3 +23,12 @@
 - **Test evidence:** The prior repeated-mobile-crash commit `8b126eadde060e4c1895fafa0ddee1542229d86f` passed CI run [51837191121](https://github.com/aman482006-beep/Crash-Test/actions/runs/51837191121). The subsequent log-only commit `a38ef1190f26bce12defe14fc0e63190297d184e` passed CI run [51837193991](https://github.com/aman482006-beep/Crash-Test/actions/runs/51837193991), including production build, desktop/mobile Chromium smoke, screenshot and Playables packaging. The five-cycle extension is awaiting its own CI run.
 - **Unresolved risks:** Headless Chromium with software WebGL is not a physical-device memory or frame-time measurement. The test observes user-visible result flow and runtime errors, not internal Rapier body counts or heap growth. Five runs are a short regression soak, not a stress benchmark.
 - **Next highest-priority candidate:** Instrument reset/disposal boundaries in the physics and debris lifecycle, then assert bounded live debris/body counts across repeated runs if those counts can be exposed without adding production-only test hooks.
+
+
+## 2026-12-26 03:05 IST — Arena rebuild GPU-resource lifecycle
+
+- **Problem found:** Each arena rebuild creates a canvas-backed title-label texture. The reset path disposed mesh geometry but did not dispose the label texture, allowing GPU texture allocations to accumulate across repeated vehicle/arena changes.
+- **Change made:** Dispose MeshBasicMaterial.map for arena meshes during reset (the per-arena label texture); leave shared cached materials intact. Added QA-only renderer geometry/texture counters and a browser regression that cycles all six arenas repeatedly and checks resource counts remain bounded.
+- **Test evidence:** The prior five-cycle replay run 51844013216 passed production build, desktop/mobile Chromium smoke, and Playables packaging. The new resource-lifecycle assertion is awaiting CI on this commit; no pass is claimed yet.
+- **Unresolved risks:** Renderer counters are browser/WebGL resource counts, not process heap or physical-device GPU memory. Need real-device profiling and longer-duration runs. The material cache is intentionally shared and remains process-lifetime bounded by the finite palette.
+- **Next highest-priority candidate:** Audit scene/object teardown for renderer resize, pause/resume and repeated ad breaks; then measure physics body counts over repeated crash/reset cycles if Rapier exposes a stable supported count API.
