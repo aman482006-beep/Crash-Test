@@ -1,0 +1,9 @@
+# Overnight Quality Log
+
+## 2026-12-26 00:01 IST — mobile result-flow and keyboard accessibility
+
+- **Problem found:** On touch layouts, vehicle and arena selectors are intentionally hidden while driving. The result screen's Change Test action closed the report but previously left the driving-state class applied, so selectors could remain hidden and prevent choosing another test. Separately, global arrow-key steering handlers could intercept arrow keys while the launch-power range input had focus.
+- **Change made:** The `polish/result-flow-accessibility` branch removes the driving-state class when finishing the result flow and excludes form controls from the global keyboard steering path. The browser smoke test now checks that Change Test restores both selectors and that the focused launch-power slider responds to ArrowRight.
+- **Test evidence:** GitHub Actions run [51823509241](https://github.com/aman482006-beep/Crash-Test/actions/runs/51823509241) completed successfully on commit `67dccabfe46e5e4bc078f43914ffef8c4a9b0686`. The production TypeScript/Vite build, headless Chromium desktop and portrait-mobile smoke test, screenshot upload, package-size check, and Playables ZIP packaging all passed. Artifact `Crash-Test-Lab-Playables` (ID `17862554606`, 1,722,766 bytes) was produced by that run.
+- **Unresolved risks:** These are automated Chromium checks using headless rendering and mocked Playgama integration, not real-device tests, human playtesting, or Playgama approval. Physics credibility and repeatability still need hands-on evaluation across devices.
+- **Next highest-priority candidate:** Validate impact consistency and replay/reset lifecycle under repeated runs; add deterministic assertions for score/destruction bounds and verify no stale debris, bodies, or event state survives reset.
