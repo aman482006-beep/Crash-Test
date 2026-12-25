@@ -239,6 +239,7 @@ function resetCarOnly() {
  world.createCollider(RAPIER.ColliderDesc.cuboid(halfX*1.02,.13,.12).setTranslation(0,-.24,halfZ*1.02).setDensity(d.mass*.0001).setFriction(d.grip).setRestitution(.1),carBody);
  carModel=buildCar(d);
  launched=false;impactHandled=false;resultShown=false;elapsed=0;scoreTimer=-1;impactValue=0;pendingImpactSpeed=0;lastApproachSpeed=0;slowMotion=1;shake=0;
+ $('game').classList.remove('is-driving');
  $('impact').classList.remove('show');$('result').classList.remove('show');
  $('objective').innerHTML='<i></i><span>MISSION '+String(selectedArena+1).padStart(2,'0')+'</span> HIT THE TEST WALL OR PROPS';
 }
@@ -285,7 +286,7 @@ function toast(message:string) {
 }
 function launch() {
  if(launched||resultShown)return;
- launched=true;elapsed=0;launchStartedAt=performance.now();sendPlatformMessage('level_started');const d=cars[selectedCar],power=launchPower/100;
+ launched=true;elapsed=0;launchStartedAt=performance.now();$('game').classList.add('is-driving');sendPlatformMessage('level_started');const d=cars[selectedCar],power=launchPower/100;
  carBody.applyImpulse({x:0,y:0,z:-(d.mass*(5.2+power*8.5)*d.power)},true);
  carBody.applyTorqueImpulse({x:(Math.random()-.5)*d.mass*.0012,y:0,z:(Math.random()-.5)*d.mass*.0012},true);
  playTone(150,.18,'sawtooth',.06);toast('TEST INITIATED · '+d.name+' · '+launchPower+'% POWER');
