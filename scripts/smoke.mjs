@@ -9,7 +9,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1365, height: 860 } });
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if(message.type()==='error')errors.push('console: '+message.text()); });
-  await page.goto('http://127.0.0.1:4173/?platform_id=mock', { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page.goto('http://127.0.0.1:4173/?platform_id=mock&qa=1', { waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForSelector('#game[data-ready="true"]', { timeout: 30000 });
 
   const carCount = await page.locator('[data-car]').count();
@@ -23,6 +23,16 @@ try {
   await page.locator('#start').click();
   for (let i=0;i<carCount;i++) { await page.locator('[data-car="'+i+'"]').click(); if(!(await page.locator('[data-car="'+i+'"]').getAttribute('class'))?.includes('active')) throw new Error('Vehicle selection failed for index '+i); }
   for (let i=0;i<arenaCount;i++) { await page.locator('[data-arena="'+i+'"]').click(); if(!(await page.locator('[data-arena="'+i+'"]').getAttribute('class'))?.includes('active')) throw new Error('Arena selection failed for index '+i); }
+  // Rebuilding arenas repeatedly must not retain each arena's CanvasTexture.
+  for (let i=0;i<arenaCount;i++) await page.locator('[data-arena="'+i+'"]').click();
+  await page.waitForTimeout(700);
+  const beforeArenaSoak = await page.locator('#game').evaluate(el => ({ geometries:Number(el.dataset.renderGeometries), textures:Number(el.dataset.renderTextures) }));
+  for (let pass=0;pass<3;pass++) for (let i=0;i<arenaCount;i++) await page.locator('[data-arena="'+i+'"]').click();
+  await page.waitForTimeout(700);
+  const afterArenaSoak = await page.locator('#game').evaluate(el => ({ geometries:Number(el.dataset.renderGeometries), textures:Number(el.dataset.renderTextures) }));
+  if (!Number.isFinite(beforeArenaSoak.textures) || !Number.isFinite(afterArenaSoak.textures)) throw new Error('Renderer resource diagnostics were not exposed in QA mode.');
+  if (afterArenaSoak.textures > beforeArenaSoak.textures + 1) throw new Error('Arena rebuild retained GPU textures: before='+JSON.stringify(beforeArenaSoak)+' after='+JSON.stringify(afterArenaSoak));
+  if (afterArenaSoak.geometries > beforeArenaSoak.geometries + 5) throw new Error('Arena rebuild retained GPU geometries: before='+JSON.stringify(beforeArenaSoak)+' after='+JSON.stringify(afterArenaSoak));
   await page.locator('[data-car="5"]').click();
   await page.locator('[data-arena="2"]').click();
   // Arrow keys should adjust a focused launch-power slider, not steer the car.
