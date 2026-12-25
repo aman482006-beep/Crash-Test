@@ -1,18 +1,19 @@
 # Crash Test Lab
 
-A mobile-friendly, browser-based 3D crash experiment game built with Three.js and Rapier 3D physics.
+A self-contained, browser-based 3D crash experiment game built with Three.js, Rapier 3D and the official Playgama Bridge SDK.
 
 ## Game content
 
-- **7 vehicle variants:** city hatch, sport coupe, muscle V8, rally buggy, delivery van, monster truck and city bus.
+- **7 original procedural 3D vehicle models:** city hatch, sport coupe, muscle V8, rally buggy, delivery van, monster truck and city bus.
 - **6 arenas:** Crash Lab, Downtown, Dust Bowl, Frost Track, The Foundry and Neon Grid.
-- **Destructible target wall:** built from individual rigid-body blocks that react to collisions.
-- **Physics props:** stacks, cylinders and ramps use Rapier rigid-body/static colliders.
-- **Impact loop:** choose a car and arena, adjust launch power, launch, watch the collision, get a score and replay.
-- **Vehicle damage:** hood and front bumper panels detach on high-energy impacts.
-- **Progression:** impact credits and best score are saved locally where browser storage is available.
-- **Controls:** keyboard, mouse/touch UI, launch slider and on-screen steering buttons.
-- **Responsive UI:** desktop, tablet and mobile layouts.
+- **Rigid-body destruction:** a modular target wall, physics props, barrels and debris react to crashes.
+- **Arcade crash loop:** choose a car and arena, set launch power, launch, see impact slow-motion, get a damage/impact report and replay.
+- **Vehicle damage:** detachable hood and bumper panels with independent rigid-body debris.
+- **Progression:** impact credits and best impact are persisted via Bridge storage (with local fallback).
+- **Audio:** generated impact/start sounds, master sound toggle and pause/mute lifecycle handling.
+- **Platform compatibility:** Playgama Bridge initialization, game-ready/lifecycle messages, pause/audio state events, local/cloud progress storage and interstitial support.
+- **Controls:** desktop keyboard controls and mobile/tablet touch steering, selected by the platform device type.
+- **Responsive presentation:** mobile, tablet, desktop and square-ish embed layouts.
 
 ## Run locally
 
@@ -21,36 +22,39 @@ Requires Node.js 20 or newer.
     npm install
     npm run dev
 
+The official Bridge SDK uses its mock platform automatically in a local browser, so the game can be tested without a Playgama account or platform upload.
+
 ## Production build
 
     npm run build
 
-The production build is generated in dist/.
+The production build is generated in dist/. It includes index.html, the bundled Bridge SDK, Bridge configuration and third-party notices.
 
 ## Playables upload package
 
-Every push to main runs the GitHub Actions workflow:
+Every push to main runs GitHub Actions:
 
-1. Installs dependencies.
-2. Runs TypeScript checking and Vite production build.
-3. Checks the uncompressed and ZIP package against a 30 MiB budget.
-4. Produces Crash-Test-Lab-Playables.zip as a downloadable workflow artifact.
+1. Installs dependencies and runs TypeScript checking.
+2. Builds the production Vite bundle.
+3. Installs headless Chromium and runs a browser gameplay smoke test.
+4. Verifies 7 vehicles, 6 arenas, Bridge initialization, desktop control visibility, selection and a crash that displaces destructible props.
+5. Checks the package budget and creates Crash-Test-Lab-Playables.zip.
+6. Uploads the ZIP as a downloadable GitHub Actions artifact.
 
-Open the repository's Actions tab, open the latest successful run, and download the Crash-Test-Lab-Playables artifact. Extracting the ZIP should show index.html at the package root.
+Open the repository's Actions tab, open the latest successful Build and package Playables game run, and download the Crash-Test-Lab-Playables artifact. Extracting the ZIP should show index.html at the package root.
 
-## Technical notes and honest scope
+## Technical scope and limitations
 
-- The game uses **real 3D rigid-body collision simulation** through Rapier. The target wall, obstacle props, debris and vehicle chassis participate in the physics world.
-- Vehicle meshes are original procedural low-poly game models built from Three.js geometry, not externally sourced manufacturer models.
-- Vehicle movement is arcade-style impulse launching with steering assistance. It is **not** a full simulation of suspension, tire contact patches, drivetrain, or soft-body chassis deformation.
-- Damage is represented by detachable panels and rigid-body debris, not per-vertex/crumple-zone deformation.
-- Six arenas use distinct visual themes and different floor-friction settings.
-- No third-party runtime API, account login, online multiplayer or remote game server is required.
-- Before platform submission, test touch controls, audio permissions, performance and the target platform SDK requirements on real devices. The GitHub build workflow proves compilation/package generation; it does not prove publisher approval.
+- The game uses real 3D rigid-body simulation for the chassis, wall blocks, props and debris. The crash impact includes a physics impulse assist to make the target wall react consistently in the arcade test format.
+- Cars are original procedural low-poly game meshes, not imported manufacturer-accurate models.
+- Vehicle motion is arcade launch/steering physics; this is not a full drivetrain, suspension, tire-contact or soft-body vehicle simulator.
+- Damage uses detachable panels and separate physics debris, not per-vertex crumple-zone deformation.
+- No external runtime assets or analytics calls are required. The Playgama Bridge SDK is bundled locally.
 
-## Stack
+## Before publisher submission
 
-- Three.js
-- Rapier 3D (@dimforge/rapier3d-compat)
-- TypeScript
-- Vite
+Run the game through Playgama's current QA tool on target mobile and desktop devices. Check all supported aspect ratios/orientations, touch gestures, mute/pause behavior and any configured ad placements. A successful CI run proves the local production build and smoke test, but does not guarantee publisher moderation or partner-platform approval.
+
+## Third-party notices
+
+The official Playgama Bridge SDK is licensed under LGPL-3.0-or-later. The notice is shipped in the production archive as THIRD_PARTY_NOTICES.txt.
