@@ -279,7 +279,7 @@ function launch() {
  if(launched||resultShown)return;
  launched=true;elapsed=0;const d=cars[selectedCar],power=launchPower/100;
  carBody.applyImpulse({x:0,y:0,z:-(d.mass*(5.2+power*8.5)*d.power)},true);
- carBody.applyTorqueImpulse({x:(Math.random()-.5)*d.mass*.012,y:0,z:(Math.random()-.5)*d.mass*.009},true);
+ carBody.applyTorqueImpulse({x:(Math.random()-.5)*d.mass*.0012,y:0,z:(Math.random()-.5)*d.mass*.0012},true);
  playTone(150,.18,'sawtooth',.06);toast('TEST INITIATED · '+d.name+' · '+launchPower+'% POWER');
 }
 function detachParts(speed:number) {
@@ -335,11 +335,11 @@ function finishResult() {
 function updatePhysics(dt:number) {
  if(!world)return;
  const timeScale=slowMotion;
+ if(launched&&!impactHandled) { const av=carBody.linvel(); lastApproachSpeed=Math.hypot(av.x,av.y,av.z); }
  fixedAccumulator+=dt*timeScale;
  const step=1/60;
  let iterations=0;
  while(fixedAccumulator>=step&&iterations<5) {
-  if(launched&&!impactHandled) { const av=carBody.linvel(); lastApproachSpeed=Math.hypot(av.x,av.y,av.z); }
   world.timestep=step;world.step();fixedAccumulator-=step;iterations++;
  }
  if(launched&&!impactHandled) {
@@ -351,7 +351,8 @@ function updatePhysics(dt:number) {
    carBody.applyTorqueImpulse({x:0,y:-steering*cars[selectedCar].mass*.0006*dt,z:0},true);
   }
   const p=carBody.translation(),v=carBody.linvel(),speed=Math.hypot(v.x,v.y,v.z);
-  if(p.z < (-9.67 + cars[selectedCar].length*.48) || (elapsed>2.8&&speed<1.3)) registerImpact(speed);
+  const hardStop=elapsed>.35&&lastApproachSpeed>5&&speed<lastApproachSpeed*.35;
+  if(p.z < (-9.67 + cars[selectedCar].length*.48) || hardStop || (elapsed>2.8&&speed<1.3)) registerImpact(Math.max(speed,lastApproachSpeed));
   if(elapsed>7.5&&!impactHandled)registerImpact(speed);
   if(p.y < -5 || Math.abs(p.x)>18) {carBody.setTranslation({x:0,y:.55,z:-7},true);carBody.setLinvel({x:0,y:0,z:0},true);registerImpact(speed);}
  }
@@ -363,7 +364,7 @@ function updatePhysics(dt:number) {
  debris=debris.filter(d=>d.life>0);
  const p=carBody.translation(),q=carBody.rotation();
  carModel.root.position.set(p.x,p.y,p.z);carModel.root.quaternion.set(q.x,q.y,q.z,q.w);
- const runtimeGame=$('game');runtimeGame.dataset.launched=String(launched);runtimeGame.dataset.carZ=p.z.toFixed(2);runtimeGame.dataset.carSpeed=Math.hypot(carBody.linvel().x,carBody.linvel().y,carBody.linvel().z).toFixed(2);runtimeGame.dataset.impactHandled=String(impactHandled);runtimeGame.dataset.resultShown=String(resultShown);
+ const runtimeGame=$('game');runtimeGame.dataset.launched=String(launched);runtimeGame.dataset.carZ=p.z.toFixed(2);runtimeGame.dataset.carSpeed=Math.hypot(carBody.linvel().x,carBody.linvel().y,carBody.linvel().z).toFixed(2);runtimeGame.dataset.impactHandled=String(impactHandled);runtimeGame.dataset.resultShown=String(resultShown);runtimeGame.dataset.carX=p.x.toFixed(2);runtimeGame.dataset.carY=p.y.toFixed(2);runtimeGame.dataset.lastApproach=lastApproachSpeed.toFixed(2);
  const vel=carBody.linvel(),speed=Math.hypot(vel.x,vel.y,vel.z);
  for(const wheel of carModel.wheels)wheel.rotation.x+=speed*dt*1.1;
  if(slowMotion<1){slowMotion=Math.min(1,slowMotion+dt*1.5);}
