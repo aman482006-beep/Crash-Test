@@ -24,9 +24,11 @@ try {
   await page.waitForTimeout(6500);
 
   const resultVisible = await page.locator('#result').evaluate(el => el.classList.contains('show'));
-  if (!resultVisible) throw new Error('Crash test did not reach the results state within 6.5 seconds.');
-
   await page.screenshot({ path: 'smoke-test.png', fullPage: false });
+  if (!resultVisible) {
+    const debug = await page.locator('#game').evaluate(el => ({ launched: el.dataset.launched, z: el.dataset.carZ, speed: el.dataset.carSpeed, impact: el.dataset.impactHandled, result: el.dataset.resultShown }));
+    throw new Error('Crash test did not reach the results state. Runtime telemetry: ' + JSON.stringify(debug));
+  }
   if (errors.length) throw new Error('Browser runtime errors: ' + errors.join(' | '));
   console.log('SMOKE TEST PASSED: Web app loaded, 7 vehicles and 6 arenas rendered, selection and launch worked, results displayed.');
 } finally {
