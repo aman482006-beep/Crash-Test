@@ -192,7 +192,7 @@ function buildArena() {
  // Side stacks, barrels and test pylons add optional chain reactions outside the main lane.
  const stackColor=a.id==='desert'?0xd5a66b:a.id==='ice'?0xc9e8f1:a.id==='neon'?0x7773cb:0x8494a5;
  for(const x of [-7.5,7.5]) {
-  for(let row=0;row<3;row++) for(let col=0;col<2;col++) rigidBox(new THREE.Vector3(.88,.88,.88),new THREE.Vector3(x+(col-.5)*.94,.48+row*.9,-5.8),stackColor,.8,false);
+  for(let row=0;row<3;row++) for(let col=0;col<2;col++) rigidBox(new THREE.Vector3(.88,.88,.88),new THREE.Vector3(x+(col-.5)*.94,.48+row*.9,-5.8),stackColor,.8);
  }
  for(let i=0;i<7;i++) {
   const x=-8+i*2.66;
@@ -230,7 +230,7 @@ function resetCarOnly() {
  const halfZ=d.length*.48,halfX=d.width*.48;
  carCollider=world.createCollider(RAPIER.ColliderDesc.cuboid(halfX,.52,halfZ).setTranslation(0,0,0).setMass(d.mass).setFriction(d.grip).setRestitution(.08),carBody);
  carModel=buildCar(d);
- launched=false;impactHandled=false;resultShown=false;elapsed=0;scoreTimer=-1;impactValue=0;slowMotion=1;shake=0;
+ launched=false;impactHandled=false;resultShown=false;elapsed=0;scoreTimer=-1;impactValue=0;pendingImpactSpeed=0;lastApproachSpeed=0;slowMotion=1;shake=0;
  $('impact').classList.remove('show');$('result').classList.remove('show');
  $('objective').innerHTML='<i></i><span>MISSION '+String(selectedArena+1).padStart(2,'0')+'</span> BREAK THROUGH THE TEST WALL';
 }
@@ -311,7 +311,8 @@ function registerImpact(speed:number) {
  if(impactHandled)return;impactHandled=true;slowMotion=.27;shake=Math.min(1.2,speed/26);impactFlash=.65;
  detachParts(speed);
  const destruction=countDestroyed();
- impactValue=Math.round(speed*speed*5.2+launchPower*18+destruction*260+cars[selectedCar].mass/25);
+ pendingImpactSpeed=Math.max(speed,lastApproachSpeed);
+ impactValue=0;
  scoreTimer=1.1;
  playImpact();
  if(navigator.vibrate)navigator.vibrate([35,25,70]);
@@ -320,6 +321,7 @@ function registerImpact(speed:number) {
 function finishResult() {
  if(resultShown)return;resultShown=true;launched=false;slowMotion=1;
  const destruction=countDestroyed();
+ impactValue=Math.round(pendingImpactSpeed*pendingImpactSpeed*5.2+launchPower*18+destruction*260+cars[selectedCar].mass/25);
  credits+=Math.max(25,Math.round(impactValue/45)+destruction*10);
  const previousBest=best;best=Math.max(best,impactValue);
  try{localStorage.setItem('ctl-credits',String(credits));localStorage.setItem('ctl-best',String(best));}catch{}
@@ -337,6 +339,7 @@ function updatePhysics(dt:number) {
  const step=1/60;
  let iterations=0;
  while(fixedAccumulator>=step&&iterations<5) {
+  if(launched&&!impactHandled) { const av=carBody.linvel(); lastApproachSpeed=Math.hypot(av.x,av.y,av.z); }
   world.timestep=step;world.step();fixedAccumulator-=step;iterations++;
  }
  if(launched&&!impactHandled) {
