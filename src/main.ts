@@ -48,6 +48,9 @@ let scene:THREE.Scene,camera:THREE.PerspectiveCamera,renderer:THREE.WebGLRendere
 let carRoot:THREE.Group,carVisual:THREE.Group,wheels:THREE.Mesh[]=[];
 let obstacleBodies:RAPIER.RigidBody[]=[];
 let obstacleMeshes:THREE.Object3D[]=[];
+let staticArenaMeshes:THREE.Object3D[]=[];
+let staticArenaBodies:RAPIER.RigidBody[]=[];
+let impactHandled=false;
 let particles:THREE.Points|null=null,particleVel:THREE.Vector3[]=[];
 let wallBody:RAPIER.RigidBody,wallMesh:THREE.Mesh;
 let cameraTarget=new THREE.Vector3(0,1,0),shake=0;
@@ -88,7 +91,7 @@ function buildCar(def:VehicleDef){
  }
  scene.add(carRoot);
 }
-function cleanArena(){for(const m of obstacleMeshes)scene.remove(m);obstacleMeshes=[];obstacleBodies=[];if(wallMesh)scene.remove(wallMesh);if(wallBody&&engine)engine.removeRigidBody(wallBody)}
+function cleanArena(){for(const m of obstacleMeshes)scene.remove(m);for(const m of staticArenaMeshes)scene.remove(m);obstacleMeshes=[];obstacleBodies=[];staticArenaMeshes=[];for(const b of staticArenaBodies)engine.removeRigidBody(b);staticArenaBodies=[];if(wallMesh)scene.remove(wallMesh);if(wallBody&&engine)engine.removeRigidBody(wallBody)}
 function addRigidBox(size:THREE.Vector3,pos:THREE.Vector3,color:number,mass=1,rotation=0){
  const rb=engine.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(pos.x,pos.y,pos.z).setRotation({x:0,y:Math.sin(rotation/2),z:0,w:Math.cos(rotation/2)}).setLinearDamping(.18).setAngularDamping(.28));
  engine.createCollider(RAPIER.ColliderDesc.cuboid(size.x/2,size.y/2,size.z/2).setDensity(1.2).setRestitution(.26).setFriction(.72),rb);
@@ -96,17 +99,17 @@ function addRigidBox(size:THREE.Vector3,pos:THREE.Vector3,color:number,mass=1,ro
 }
 function setupArena(){
  cleanArena();const a=arenas[selectedArena];scene.background=new THREE.Color(a.sky);scene.fog=new THREE.Fog(a.sky,25,90);
- const floor=box(90,.6,90,material(a.floor),0,-.38,0);floor.receiveShadow=true;
+ const floor=box(90,.6,90,material(a.floor),0,-.38,0);floor.receiveShadow=true;const floorBody=engine.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-.38,0));engine.createCollider(RAPIER.ColliderDesc.cuboid(45,.3,45).setFriction(.95),floorBody);staticArenaBodies.push(floorBody);
  // Floor stripes and perimeter markers.
  for(let i=-9;i<=9;i++){box(.045,.012,72,material(a.theme==='neon'?0x6669dd:0x697787,.9),i*3,.002,0);box(72,.012,.045,material(a.theme==='neon'?0x575ed1:0x697787,.9),0,.004,i*3);}
  // Distant scenery silhouettes.
  const accent=a.theme==='neon'?0x5559bd:a.theme==='ice'?0xc8e7f2:a.theme==='desert'?0xc28a52:a.theme==='industrial'?0x6b5543:0x354456;
- for(let i=0;i<18;i++){const ang=i/18*Math.PI*2,r=30+Math.random()*8,hh=2+Math.random()*9;const m=box(2+Math.random()*3,hh,2+Math.random()*3,material(accent),Math.cos(ang)*r,hh/2-0.2,Math.sin(ang)*r);m.castShadow=false;}
+ for(let i=0;i<18;i++){const ang=i/18*Math.PI*2,r=30+Math.random()*8,hh=2+Math.random()*9;const m=box(2+Math.random()*3,hh,2+Math.random()*3,material(accent),Math.cos(ang)*r,hh/2-0.2,Math.sin(ang)*r);m.castShadow=false;staticArenaMeshes.push(m);}
  // Target wall: in front of car, axis along X and impact on its broad face.
  wallBody=engine.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,2.25,-10));
  engine.createCollider(RAPIER.ColliderDesc.cuboid(8,2.25,.65).setFriction(.9),wallBody);
  wallMesh=box(16,4.5,1.3,material(a.wall,.75,.12),0,2.25,-10);
- for(let i=-7;i<=7;i+=2)box(.12,4.1,.08,material(a.theme==='neon'?0x8e88ff:0x354555),i,2.25,-9.31);
+ for(let i=-7;i<=7;i+=2){const stripe=box(.12,4.1,.08,material(a.theme==='neon'?0x8e88ff:0x354555),i,2.25,-9.31);staticArenaMeshes.push(stripe);}
  addTextTag(a.name+' / IMPACT ZONE',new THREE.Vector3(0,.02,-5.8),'#ffffff');
  // Five different destructible prop stacks.
  const propColor=a.theme==='desert'?0xd9aa6b:a.theme==='ice'?0xbde4ef:a.theme==='neon'?0x7976da:0x8d9cac;
@@ -116,25 +119,25 @@ function setupArena(){
  }
  for(let i=0;i<8;i++){const x=-8+i*2.25;addRigidBox(new THREE.Vector3(.42,1.3,.42),new THREE.Vector3(x,.7,-14),a.theme==='neon'?0x8e73ff:0xffa35c,.6);}
  // Spinning-test-style elevated ramp and lane guides.
- const ramp=box(5,.4,5,material(a.wall),6,.55,-2);ramp.rotation.x=-.23;const rampBody=engine.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(6,.55,-2));engine.createCollider(RAPIER.ColliderDesc.cuboid(2.5,.2,2.5).setRotation({x:Math.sin(-.23/2),y:0,z:0,w:Math.cos(-.23/2)}),rampBody);obstacleMeshes.push(ramp);
+ const ramp=box(5,.4,5,material(a.wall),6,.55,-2);ramp.rotation.x=-.23;staticArenaMeshes.push(ramp);const rampBody=engine.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(6,.55,-2));engine.createCollider(RAPIER.ColliderDesc.cuboid(2.5,.2,2.5).setRotation({x:Math.sin(-.23/2),y:0,z:0,w:Math.cos(-.23/2)}),rampBody);staticArenaBodies.push(rampBody);
  // Side barriers.
- for(const x of [-9,9]){const b=box(.35,1,25,material(a.wall),x,.35,-8);const rb=engine.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,.35,-8));engine.createCollider(RAPIER.ColliderDesc.cuboid(.175,.5,12.5),rb);obstacleMeshes.push(b);}
+ for(const x of [-9,9]){const b=box(.35,1,25,material(a.wall),x,.35,-8);staticArenaMeshes.push(b);const rb=engine.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,.35,-8));engine.createCollider(RAPIER.ColliderDesc.cuboid(.175,.5,12.5),rb);staticArenaBodies.push(rb);}
  // Arena-specific accent forms.
- if(a.theme==='city'){for(let i=0;i<5;i++){const b=box(1.2,5+i%2*3,1.2,material(0x243b56),-14+i*7,2.5,-25);obstacleMeshes.push(b);}}
- if(a.theme==='desert'){for(let i=0;i<9;i++){const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.8+Math.random()*.6),material(0x9f724a));rock.position.set(-14+Math.random()*28,.3,-20-Math.random()*8);rock.scale.y=.65;scene.add(rock);obstacleMeshes.push(rock);}}
- if(a.theme==='ice'){const ice=box(5,.04,14,material(0x9fd7eb,.15,.25),-5,.015,-8);obstacleMeshes.push(ice);}
- if(a.theme==='industrial'){for(let i=0;i<4;i++){const tank=new THREE.Mesh(new THREE.CylinderGeometry(.9,.9,2.8,16),material(0x777b80,.4,.65));tank.position.set(-12+i*8,1.4,-23);scene.add(tank);obstacleMeshes.push(tank);}}
- if(a.theme==='neon'){for(let i=0;i<12;i++){const post=box(.14,3,.14,material(0x9d8bff,.3,.3),-14+i*2.55,1.5,-24);const lamp=new THREE.PointLight(0x7375ff,1.2,5);lamp.position.set(post.position.x,3,-24);scene.add(lamp);}}
+ if(a.theme==='city'){for(let i=0;i<5;i++){const b=box(1.2,5+i%2*3,1.2,material(0x243b56),-14+i*7,2.5,-25);staticArenaMeshes.push(b);}}
+ if(a.theme==='desert'){for(let i=0;i<9;i++){const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(.8+Math.random()*.6),material(0x9f724a));rock.position.set(-14+Math.random()*28,.3,-20-Math.random()*8);rock.scale.y=.65;scene.add(rock);staticArenaMeshes.push(rock);}}
+ if(a.theme==='ice'){const ice=box(5,.04,14,material(0x9fd7eb,.15,.25),-5,.015,-8);staticArenaMeshes.push(ice);}
+ if(a.theme==='industrial'){for(let i=0;i<4;i++){const tank=new THREE.Mesh(new THREE.CylinderGeometry(.9,.9,2.8,16),material(0x777b80,.4,.65));tank.position.set(-12+i*8,1.4,-23);scene.add(tank);staticArenaMeshes.push(tank);}}
+ if(a.theme==='neon'){for(let i=0;i<12;i++){const post=box(.14,3,.14,material(0x9d8bff,.3,.3),-14+i*2.55,1.5,-24);const lamp=new THREE.PointLight(0x7375ff,1.2,5);lamp.position.set(post.position.x,3,-24);scene.add(lamp);staticArenaMeshes.push(lamp);}}
  resetCar();
 }
 function resetCar(){
  if(carRoot)scene.remove(carRoot);
  if(carBody&&engine)engine.removeRigidBody(carBody);
  const def=vehicles[selectedVehicle];buildCar(def);
- carBody=engine.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0,.2,7).setLinearDamping(.08).setAngularDamping(.42).enabledRotations(true,true,true));
+ carBody=engine.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0,.95,7).setLinearDamping(.08).setAngularDamping(.42).enabledRotations(true,true,true));
  const [w,h,l]=def.size;
  carCollider=engine.createCollider(RAPIER.ColliderDesc.cuboid(w*.48,h*.58,l*.48).setMass(1200*def.weight).setRestitution(.08).setFriction(.8),carBody);
- carRoot.position.set(0,.2,7);carRoot.quaternion.identity();launched=false;animating=false;score=0;
+ carRoot.position.set(0,.2,7);carRoot.quaternion.identity();launched=false;animating=false;impactHandled=false;score=0;
  $('objective').textContent='OBJECTIVE · HIT THE WALL WITH MAXIMUM IMPACT';
 }
 function initUI(){
@@ -160,7 +163,7 @@ function updateUI(){
 }
 function launch(){
  if(launched)return;launched=true;animating=true;const d=vehicles[selectedVehicle],p=launchPower/100;
- const impulse=RAPIER.Vector3?new RAPIER.Vector3(0,0,-(6500+9800*p)*d.power):{x:0,y:0,z:-(6500+9800*p)*d.power};
+ const impulse={x:0,y:0,z:-(9500+16500*p)*d.power};
  carBody.applyImpulse(impulse,true);carBody.applyTorqueImpulse({x:(Math.random()-.5)*60,y:0,z:(Math.random()-.5)*45},true);
  toast('TEST INITIATED · '+d.name+' AT '+launchPower+'% POWER');
 }
@@ -179,8 +182,9 @@ function syncMeshes(){
 }
 function monitorCollision(){
  const p=carBody.translation(),v=carBody.linvel();const speed=Math.sqrt(v.x*v.x+v.y*v.y+v.z*v.z);
- if(launched&&!animating&&speed<.6&&p.z<3){animating=false;popImpact(Math.round(Math.max(0,score)+Math.abs(v.z)*0+Math.max(0,launchPower*38)));resetCameraAfter();}
- if(launched&&p.z<-8.5&&animating){const impact= Math.round((Math.abs(v.z)*220+launchPower*18)*vehicles[selectedVehicle].weight);if(score===0)popImpact(impact);animating=false;carBody.setLinearDamping(1.5);}
+ if(launched&&!impactHandled&&p.z < -8.7){impactHandled=true;animating=false;const impact=Math.round((Math.abs(v.z)*260+launchPower*22)*vehicles[selectedVehicle].weight);popImpact(impact);carBody.setLinearDamping(1.45);}
+ if(launched&&impactHandled&&speed<.45){launched=false;toast('TEST COMPLETE · CHANGE ARENA OR VEHICLE');}
+ if(launched&&p.z < -34){carBody.setTranslation({x:p.x,y:1,z:-7},true);carBody.setLinvel({x:0,y:0,z:0},true);}
 }
 function resetCameraAfter(){setTimeout(()=>{if(launched&&carBody.translation().z<0){toast('TEST COMPLETE · TRY A NEW ANGLE');}},450);}
 function initScene(){
@@ -203,7 +207,7 @@ async function start(){
 function tick(){
  const dt=Math.min(clock.getDelta(),.04);
  if(launched){
-   if(steer!==0){const v=carBody.linvel();carBody.applyImpulse({x:steer*18,y:0,z:0},true);carBody.setLinvel({x:THREE.MathUtils.clamp(v.x+steer*dt*3,-5,5),y:v.y,z:v.z},true);}
+   if(steer!==0&&!impactHandled){const v=carBody.linvel();carBody.applyImpulse({x:steer*28,y:0,z:0},true);carBody.setLinvel({x:THREE.MathUtils.clamp(v.x+steer*dt*5,-8,8),y:v.y,z:v.z},true);}
    engine.timestep=1/60;engine.step();syncMeshes();monitorCollision();
  }else{engine.step();syncMeshes();}
  const p=carRoot?carRoot.position:new THREE.Vector3();const target=new THREE.Vector3(p.x*.22+0,4.8,p.z+12.5);
