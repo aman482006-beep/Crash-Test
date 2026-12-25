@@ -32,7 +32,7 @@ const app = document.querySelector<HTMLDivElement>('#app')!;
 app.innerHTML =
 '<main id="game">'+
 '<canvas id="scene"></canvas><div class="vignette"></div><div class="grain"></div>'+
-'<header class="topbar"><div class="brand"><div class="brand-mark">✹</div><div><b>CRASH TEST LAB</b><small>VEHICLE IMPACT DIVISION</small></div></div><div class="top-stats"><div class="stat">CREDITS <b id="credits">1,250</b></div><div class="stat">BEST IMPACT <b id="best">0</b></div><button class="sound-btn" id="sound">♫ SOUND ON</button></div></header>'+
+'<header class="topbar"><div class="brand"><div class="brand-mark">✹</div><div><b>CRASH TEST LAB</b><small>VEHICLE IMPACT DIVISION</small></div></div><div class="top-stats"><div class="stat">CREDITS <b id="credits">1,250</b></div><div class="stat">BEST IMPACT <b id="best">0</b></div></div></header>'+
 '<div class="objective" id="objective"><i></i><span>MISSION 01</span> BREAK THROUGH THE TEST WALL</div>'+
 '<aside class="panel vehicle-panel"><div class="eyebrow">01 / VEHICLE SELECT</div><h2>CHOOSE YOUR TEST CAR</h2><div class="vehicle-grid" id="vehicle-list"></div><div class="panel-rule"></div><div class="eyebrow">VEHICLE TELEMETRY</div><div class="telemetry" id="specs"></div></aside>'+
 '<aside class="panel arena-panel"><div class="eyebrow">02 / TEST LOCATION</div><h2>SELECT ARENA</h2><div class="arena-sub" id="map-subtitle">THE CLASSIC CONCRETE TEST</div><div class="arena-list" id="map-list"></div></aside>'+
@@ -52,6 +52,7 @@ let scene:THREE.Scene, camera:THREE.PerspectiveCamera, renderer:THREE.WebGLRende
 let carModel:CarModel, targets:Target[] = [], arenaBodies:RAPIER.RigidBody[] = [], arenaMeshes:THREE.Object3D[] = [], debris:Debris[] = [];
 let launched = false, impactHandled = false, resultShown = false, elapsed = 0, scoreTimer = -1, impactValue = 0, pendingImpactSpeed = 0, lastApproachSpeed = 0;
 let steering = 0, slowMotion = 1, impactFlash = 0, audioCtx:AudioContext|null = null;
+let bridgeApi:any = null, bridgeReady=false, platformPaused=false, platformAudioEnabled=true, animationFrameId=0;
 let fixedAccumulator = 0, lastTime = 0, shake = 0, launchStartedAt = 0, resultDueAt = 0;
 const materialCache = new Map<string,THREE.MeshStandardMaterial>();
 const clock = new THREE.Clock();
@@ -251,7 +252,7 @@ function renderSelectors() {
  document.querySelectorAll<HTMLButtonElement>('[data-arena]').forEach(b=>b.onclick=()=>{selectedArena=Number(b.dataset.arena);rebuildTest();});
 }
 function playTone(freq:number,duration:number,type:OscillatorType='sine',volume=.05) {
- if(!soundOn)return;
+ if(!soundOn||!platformAudioEnabled||platformPaused)return;
  try {
   audioCtx=audioCtx||new AudioContext();
   if(audioCtx.state==='suspended')void audioCtx.resume();
@@ -262,7 +263,7 @@ function playTone(freq:number,duration:number,type:OscillatorType='sine',volume=
  } catch { /* Audio is optional; gameplay continues silently. */ }
 }
 function playImpact() {
- if(!soundOn)return;
+ if(!soundOn||!platformAudioEnabled||platformPaused)return;
  try {
   audioCtx=audioCtx||new AudioContext();
   if(audioCtx.state==='suspended')void audioCtx.resume();
@@ -277,7 +278,7 @@ function toast(message:string) {
 }
 function launch() {
  if(launched||resultShown)return;
- launched=true;elapsed=0;launchStartedAt=performance.now();const d=cars[selectedCar],power=launchPower/100;
+ launched=true;elapsed=0;launchStartedAt=performance.now();sendPlatformMessage('level_started');const d=cars[selectedCar],power=launchPower/100;
  carBody.applyImpulse({x:0,y:0,z:-(d.mass*(5.2+power*8.5)*d.power)},true);
  carBody.applyTorqueImpulse({x:(Math.random()-.5)*d.mass*.0012,y:0,z:(Math.random()-.5)*d.mass*.0012},true);
  playTone(150,.18,'sawtooth',.06);toast('TEST INITIATED · '+d.name+' · '+launchPower+'% POWER');
@@ -331,7 +332,8 @@ function finishResult() {
  impactValue=Math.round(pendingImpactSpeed*pendingImpactSpeed*5.2+launchPower*18+destruction*260+cars[selectedCar].mass/25);
  credits+=Math.max(25,Math.round(impactValue/45)+destruction*10);
  const previousBest=best;best=Math.max(best,impactValue);
- try{localStorage.setItem('ctl-credits',String(credits));localStorage.setItem('ctl-best',String(best));}catch{}
+ void saveProgress();
+ sendPlatformMessage('level_completed');
  $('credits').textContent=credits.toLocaleString();$('best').textContent=best.toLocaleString();
  $('impact-score').textContent=impactValue.toLocaleString();$('impact-detail').textContent=destruction+' OBJECTS DISPLACED';
  $('impact').classList.add('show');
@@ -385,9 +387,9 @@ function initUI() {
  $('launch').addEventListener('click',launch);
  $('reset').addEventListener('click',rebuildTest);
  $('start').addEventListener('click',()=>{$('welcome').classList.add('hidden');playTone(440,.12);});
- $('again').addEventListener('click',()=>{rebuildTest();});
+ $('again').addEventListener('click',async()=>{$('result').classList.remove('show');await showInterstitialAtBreak();rebuildTest();});
  $('change').addEventListener('click',()=>{$('result').classList.remove('show');$('welcome').classList.add('hidden');});
- $('sound').addEventListener('click',()=>{soundOn=!soundOn;$('sound').textContent=soundOn?'♫ SOUND ON':'♪ SOUND OFF';if(soundOn)playTone(540,.1);});
+
  const press=(id:string,dir:number)=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();steering=dir;});b.addEventListener('pointerup',()=>{if(steering===dir)steering=0;});b.addEventListener('pointerleave',()=>{if(steering===dir)steering=0;});};
  press('left-steer',-1);press('right-steer',1);
  window.addEventListener('keydown',e=>{
@@ -415,7 +417,8 @@ function initThree() {
  window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));});
 }
 function frame(now:number) {
- requestAnimationFrame(frame);
+ if(platformPaused){animationFrameId=0;return;}
+ animationFrameId=requestAnimationFrame(frame);
  const dt=Math.min(.05,(now-lastTime)/1000||0);lastTime=now;
  updatePhysics(dt);
  const p=carModel.root.position;
@@ -426,11 +429,90 @@ function frame(now:number) {
  if(impactFlash>0)renderer.toneMappingExposure=1.1+impactFlash*.3;else renderer.toneMappingExposure=1.1;
  renderer.render(scene,camera);
 }
+
+function sendPlatformMessage(message:string) {
+ if(!bridgeReady||!bridgeApi?.platform?.sendMessage)return;
+ try { bridgeApi.platform.sendMessage(message); } catch(error) { console.warn('Bridge lifecycle message failed:',message,error); }
+}
+async function loadProgress() {
+ if(bridgeReady&&bridgeApi?.storage?.get) {
+  try {
+   const values=await bridgeApi.storage.get(['ctl-credits','ctl-best']);
+   if(Array.isArray(values)) {
+    credits=Math.max(0,Number(values[0])||credits);
+    best=Math.max(0,Number(values[1])||best);
+   }
+   return;
+  } catch(error) { console.warn('Bridge cloud save load failed; using local fallback:',error); }
+ }
+ try { credits=Number(localStorage.getItem('ctl-credits'))||credits;best=Number(localStorage.getItem('ctl-best'))||best; } catch { /* Storage can be unavailable in embedded browsers. */ }
+}
+async function saveProgress() {
+ if(bridgeReady&&bridgeApi?.storage?.set) {
+  try {
+   await bridgeApi.storage.set(['ctl-credits','ctl-best'],[credits,best]);
+   return;
+  } catch(error) { console.warn('Bridge cloud save failed:',error); }
+ }
+ try { localStorage.setItem('ctl-credits',String(credits));localStorage.setItem('ctl-best',String(best)); } catch { /* Storage can be unavailable in embedded browsers. */ }
+}
+async function showInterstitialAtBreak() {
+ if(!bridgeReady||!bridgeApi?.advertisement?.isInterstitialSupported||!bridgeApi?.advertisement?.showInterstitial)return;
+ try { await bridgeApi.advertisement.showInterstitial(); }
+ catch(error) { console.info('Interstitial unavailable; returning to gameplay:',error); }
+}
+function pauseGame() {
+ if(platformPaused)return;
+ platformPaused=true;
+ if(animationFrameId)cancelAnimationFrame(animationFrameId);
+ animationFrameId=0;
+ if(audioCtx&&audioCtx.state==='running')void audioCtx.suspend();
+}
+function resumeGame() {
+ if(!platformPaused)return;
+ platformPaused=false;
+ lastTime=performance.now();
+ if(!animationFrameId)animationFrameId=requestAnimationFrame(frame);
+}
+async function initializePlatformBridge() {
+ bridgeApi=(window as any).bridge||null;
+ if(!bridgeApi?.initialize) {
+  console.warn('Playgama Bridge not detected; running standalone.');
+  await loadProgress();
+  return;
+ }
+ try {
+  await bridgeApi.initialize();
+  bridgeReady=true;
+  platformAudioEnabled=bridgeApi.platform?.isAudioEnabled!==false;
+  const events=bridgeApi.EVENT_NAME||{};
+  if(bridgeApi.platform?.on&&events.PAUSE_STATE_CHANGED) {
+   bridgeApi.platform.on(events.PAUSE_STATE_CHANGED,(isPaused:boolean)=>{if(isPaused)pauseGame();else resumeGame();});
+  }
+  if(bridgeApi.platform?.on&&events.AUDIO_STATE_CHANGED) {
+   bridgeApi.platform.on(events.AUDIO_STATE_CHANGED,(isEnabled:boolean)=>{platformAudioEnabled=Boolean(isEnabled);if(!platformAudioEnabled&&audioCtx?.state==='running')void audioCtx.suspend();});
+  }
+  await loadProgress();
+ } catch(error) {
+  console.warn('Playgama Bridge initialization failed; running standalone:',error);
+  bridgeReady=false;
+  await loadProgress();
+ }
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame();else resumeGame();});
+
 async function start() {
  await RAPIER.init();
  world=new RAPIER.World({x:0,y:-9.81,z:0});
  world.integrationParameters.numSolverIterations=6;
+ await initializePlatformBridge();
+ await RAPIER.init();
+ world=new RAPIER.World({x:0,y:-9.81,z:0});
+ world.integrationParameters.numSolverIterations=6;
  initThree();initUI();buildArena();$('game').setAttribute('data-ready','true');
- lastTime=performance.now();requestAnimationFrame(frame);
+ $('game').dataset.bridgeReady=String(bridgeReady);
+ $('game').dataset.bridgePlatform=String(bridgeApi?.platform?.id||'standalone');
+ sendPlatformMessage('game_ready');
+ lastTime=performance.now();animationFrameId=requestAnimationFrame(frame);
 }
 start().catch(error=>{console.error(error);toast('3D PHYSICS FAILED TO START · '+String(error));});
