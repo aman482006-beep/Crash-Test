@@ -18,11 +18,11 @@ try {
   if (arenaCount !== 6) throw new Error('Expected 6 selectable arenas; found ' + arenaCount);
   const bridgeReady = await page.locator('#game').getAttribute('data-bridge-ready');
   if (bridgeReady !== 'true') { const bridgeError=await page.locator('#game').getAttribute('data-bridge-error'); throw new Error('Playgama Bridge did not initialize in mock mode: '+bridgeError); }
+  await page.locator('.pg-loader-overlay').waitFor({ state: 'hidden', timeout: 15000 });
   if (await page.locator('.mobile-steer').isVisible()) throw new Error('Touch steering is visible on a desktop device.');
+  await page.locator('#start').click();
   for (let i=0;i<carCount;i++) { await page.locator('[data-car="'+i+'"]').click(); if(!(await page.locator('[data-car="'+i+'"]').getAttribute('class'))?.includes('active')) throw new Error('Vehicle selection failed for index '+i); }
   for (let i=0;i<arenaCount;i++) { await page.locator('[data-arena="'+i+'"]').click(); if(!(await page.locator('[data-arena="'+i+'"]').getAttribute('class'))?.includes('active')) throw new Error('Arena selection failed for index '+i); }
-
-  await page.locator('#start').click();
   await page.locator('[data-car="5"]').click();
   await page.locator('[data-arena="2"]').click();
   await page.locator('#power').fill('100');
