@@ -62,7 +62,7 @@ try {
   await mobilePage.locator('#start').click();
   await mobilePage.locator('#launch').click();
   await mobilePage.waitForTimeout(250);
-  if (await mobilePage.locator('.vehicle-panel').isVisible() || await mobilePage.locator('.arena-panel').isVisible()) throw new Error('Mobile selection panels should clear the arena during an active run.');
+  if (await mobilePage.locator('.vehicle-panel').isVisible() || await mobilePage.locator('.arena-panel').isVisible()) { const focusState=await mobilePage.locator('#game').evaluate(el=>({className:el.className,width:innerWidth,device:el.dataset.device,vehicle:getComputedStyle(el.querySelector('.vehicle-panel')).display,arena:getComputedStyle(el.querySelector('.arena-panel')).display})); throw new Error('Mobile selection panels should clear the arena during an active run: '+JSON.stringify(focusState)); }
   await mobilePage.waitForTimeout(6250);
   const mobileResult = await mobilePage.locator('#result').evaluate(el => el.classList.contains('show'));
   if (!mobileResult) throw new Error('Mobile crash test did not reach the results state.');
