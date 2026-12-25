@@ -320,13 +320,13 @@ function kickTargetWall(speed:number) {
   const p=target.body.translation();
   const dx=p.x-carPos.x, dz=p.z-carPos.z;
   const distance=Math.hypot(dx,dz);
-  if(distance>8)continue;
-  const falloff=Math.max(.15,1-distance/8);
+  if(distance>10)continue;
+  const falloff=Math.max(.2,1-distance/10);
   const side=dx/(Math.abs(dx)+1.4);
   const impulse={
    x:(side*safeSpeed*.75 + velocity.x*.18)*falloff,
    y:(1.5+safeSpeed*.18)*falloff,
-   z:(-safeSpeed*2.25 + velocity.z*.12)*falloff
+   z:(-safeSpeed*4.2 + velocity.z*.12)*falloff
   };
   target.body.applyImpulse(impulse,true);
   target.body.applyTorqueImpulse({x:(Math.random()-.5)*safeSpeed*.28,y:(Math.random()-.5)*safeSpeed*.18,z:(Math.random()-.5)*safeSpeed*.28},true);
