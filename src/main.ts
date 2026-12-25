@@ -186,7 +186,7 @@ function buildArena() {
  const blockColor=a.wall;
  for(let row=0;row<3;row++) for(let col=0;col<9;col++) {
   const size=new THREE.Vector3(1.28,1.05,.82);
-  const pos=new THREE.Vector3(-5.12+col*1.28,.55+row*1.08,-10);
+  const pos=new THREE.Vector3(-5.12+col*1.28,.55+row*1.08,-7.5);
   rigidBox(size,pos,blockColor,1.15,0,true);
  }
  // Side stacks, barrels and test pylons add optional chain reactions outside the main lane.
@@ -302,7 +302,7 @@ function countDestroyed() {
   if(!t.counted) {
    const p=t.body.translation();
    const moved=Math.hypot(p.x-t.start.x,p.y-t.start.y,p.z-t.start.z);
-   if(moved>1.05 || p.y<-.4) {t.counted=true;count++;}
+   if(moved>.25 || p.y<-.4) {t.counted=true;count++;}
   } else count++;
  }
  return count;
@@ -336,7 +336,7 @@ function finishResult() {
  $('impact-score').textContent=impactValue.toLocaleString();$('impact-detail').textContent=destruction+' OBJECTS DISPLACED';
  $('impact').classList.add('show');
  $('result-score').textContent=impactValue.toLocaleString();
- $('result-copy').textContent=destruction+' objects moved. '+(impactValue>previousBest?'NEW BEST IMPACT!':'Can you beat that with another vehicle?');
+ $('result-copy').textContent=destruction+' objects moved. '+(impactValue>previousBest?'NEW BEST IMPACT!':'Can you beat that with another vehicle?');$('game').dataset.destroyed=String(destruction);
  $('result').classList.add('show');carBody.setLinvel({x:0,y:0,z:0},true);carBody.setAngvel({x:0,y:0,z:0},true);
 }
 function updatePhysics(dt:number) {
@@ -360,7 +360,7 @@ function updatePhysics(dt:number) {
   const p=carBody.translation(),v=carBody.linvel(),speed=Math.hypot(v.x,v.y,v.z);
   const hardStop=elapsed>.35&&lastApproachSpeed>5&&speed<lastApproachSpeed*.35;
   const wallElapsed=(performance.now()-launchStartedAt)/1000;
-  if(p.z < (-9.67 + cars[selectedCar].length*.48) || hardStop || (elapsed>1.8&&speed<3.2) || wallElapsed>4.6) registerImpact(Math.max(speed,lastApproachSpeed));
+  if(p.z < (-7.17 + cars[selectedCar].length*.48) || hardStop || (elapsed>1.8&&speed<3.2) || wallElapsed>4.6) registerImpact(Math.max(speed,lastApproachSpeed));
   if(elapsed>7.5&&!impactHandled)registerImpact(speed);
   if(p.y < -5 || Math.abs(p.x)>18) {carBody.setTranslation({x:0,y:.55,z:-7},true);carBody.setLinvel({x:0,y:0,z:0},true);registerImpact(speed);}
  }
