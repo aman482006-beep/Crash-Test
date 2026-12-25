@@ -50,7 +50,7 @@ let selectedCar = 0, selectedArena = 0, launchPower = 85, credits = 1250, best =
 let world:RAPIER.World, carBody:RAPIER.RigidBody, carCollider:RAPIER.Collider;
 let scene:THREE.Scene, camera:THREE.PerspectiveCamera, renderer:THREE.WebGLRenderer;
 let carModel:CarModel, targets:Target[] = [], arenaBodies:RAPIER.RigidBody[] = [], arenaMeshes:THREE.Object3D[] = [], debris:Debris[] = [];
-let launched = false, impactHandled = false, resultShown = false, elapsed = 0, scoreTimer = -1, impactValue = 0;
+let launched = false, impactHandled = false, resultShown = false, elapsed = 0, scoreTimer = -1, impactValue = 0, pendingImpactSpeed = 0, lastApproachSpeed = 0;
 let steering = 0, slowMotion = 1, impactFlash = 0, audioCtx:AudioContext|null = null;
 let fixedAccumulator = 0, lastTime = 0, shake = 0;
 const materialCache = new Map<string,THREE.MeshStandardMaterial>();
@@ -132,7 +132,7 @@ function buildCar(def:CarDef):CarModel {
   meshBox(root,w*.84,.12,.12,0xe5e7e9,0,-.44,l*.52,.4,.15);
  }
  // Distinct lower chassis and side trim.
- meshBox(root,w*.92,.13,l*.82,dark,0,-bodyH*.47,0,.78,.2);
+ meshBox(root,w*.92,.13,l*.82,0x252b34,0,-bodyH*.47,0,.78,.2);
  for(const side of [-1,1]) {
   const rocker=meshBox(root,.08,.18,l*.62,0x29333e,side*w*.48,-.26,0,.58,.25);
   void rocker;
