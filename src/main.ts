@@ -52,7 +52,7 @@ let scene:THREE.Scene, camera:THREE.PerspectiveCamera, renderer:THREE.WebGLRende
 let carModel:CarModel, targets:Target[] = [], arenaBodies:RAPIER.RigidBody[] = [], arenaMeshes:THREE.Object3D[] = [], debris:Debris[] = [];
 let launched = false, impactHandled = false, resultShown = false, elapsed = 0, scoreTimer = -1, impactValue = 0, pendingImpactSpeed = 0, lastApproachSpeed = 0;
 let steering = 0, slowMotion = 1, impactFlash = 0, audioCtx:AudioContext|null = null;
-let fixedAccumulator = 0, lastTime = 0, shake = 0;
+let fixedAccumulator = 0, lastTime = 0, shake = 0, launchStartedAt = 0;
 const materialCache = new Map<string,THREE.MeshStandardMaterial>();
 const clock = new THREE.Clock();
 
@@ -277,7 +277,7 @@ function toast(message:string) {
 }
 function launch() {
  if(launched||resultShown)return;
- launched=true;elapsed=0;const d=cars[selectedCar],power=launchPower/100;
+ launched=true;elapsed=0;launchStartedAt=performance.now();const d=cars[selectedCar],power=launchPower/100;
  carBody.applyImpulse({x:0,y:0,z:-(d.mass*(5.2+power*8.5)*d.power)},true);
  carBody.applyTorqueImpulse({x:(Math.random()-.5)*d.mass*.0012,y:0,z:(Math.random()-.5)*d.mass*.0012},true);
  playTone(150,.18,'sawtooth',.06);toast('TEST INITIATED · '+d.name+' · '+launchPower+'% POWER');
@@ -359,7 +359,8 @@ function updatePhysics(dt:number) {
   }
   const p=carBody.translation(),v=carBody.linvel(),speed=Math.hypot(v.x,v.y,v.z);
   const hardStop=elapsed>.35&&lastApproachSpeed>5&&speed<lastApproachSpeed*.35;
-  if(p.z < (-9.67 + cars[selectedCar].length*.48) || hardStop || (elapsed>1.8&&speed<3.2) || elapsed>6.0) registerImpact(Math.max(speed,lastApproachSpeed));
+  const wallElapsed=(performance.now()-launchStartedAt)/1000;
+  if(p.z < (-9.67 + cars[selectedCar].length*.48) || hardStop || (elapsed>1.8&&speed<3.2) || wallElapsed>4.6) registerImpact(Math.max(speed,lastApproachSpeed));
   if(elapsed>7.5&&!impactHandled)registerImpact(speed);
   if(p.y < -5 || Math.abs(p.x)>18) {carBody.setTranslation({x:0,y:.55,z:-7},true);carBody.setLinvel({x:0,y:0,z:0},true);registerImpact(speed);}
  }
@@ -371,7 +372,7 @@ function updatePhysics(dt:number) {
  debris=debris.filter(d=>d.life>0);
  const p=carBody.translation(),q=carBody.rotation();
  carModel.root.position.set(p.x,p.y,p.z);carModel.root.quaternion.set(q.x,q.y,q.z,q.w);
- const runtimeGame=$('game');runtimeGame.dataset.launched=String(launched);runtimeGame.dataset.carZ=p.z.toFixed(2);runtimeGame.dataset.carSpeed=Math.hypot(carBody.linvel().x,carBody.linvel().y,carBody.linvel().z).toFixed(2);runtimeGame.dataset.impactHandled=String(impactHandled);runtimeGame.dataset.resultShown=String(resultShown);runtimeGame.dataset.carX=p.x.toFixed(2);runtimeGame.dataset.carY=p.y.toFixed(2);runtimeGame.dataset.lastApproach=lastApproachSpeed.toFixed(2);
+ const runtimeGame=$('game');runtimeGame.dataset.launched=String(launched);runtimeGame.dataset.carZ=p.z.toFixed(2);runtimeGame.dataset.carSpeed=Math.hypot(carBody.linvel().x,carBody.linvel().y,carBody.linvel().z).toFixed(2);runtimeGame.dataset.impactHandled=String(impactHandled);runtimeGame.dataset.resultShown=String(resultShown);runtimeGame.dataset.carX=p.x.toFixed(2);runtimeGame.dataset.carY=p.y.toFixed(2);runtimeGame.dataset.lastApproach=lastApproachSpeed.toFixed(2);runtimeGame.dataset.elapsed=elapsed.toFixed(2);runtimeGame.dataset.wallElapsed=((performance.now()-launchStartedAt)/1000).toFixed(2);
  const vel=carBody.linvel(),speed=Math.hypot(vel.x,vel.y,vel.z);
  for(const wheel of carModel.wheels)wheel.rotation.x+=speed*dt*1.1;
  if(slowMotion<1){slowMotion=Math.min(1,slowMotion+dt*1.5);}
