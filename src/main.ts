@@ -387,7 +387,8 @@ function finishResult() {
  $('impact-score').textContent=impactValue.toLocaleString();$('impact-detail').textContent=destruction+' OBJECTS DISPLACED';
  $('impact').classList.add('show');
  $('result-score').textContent=impactValue.toLocaleString();
- $('result-copy').textContent=destruction+' objects moved. '+(impactValue>previousBest?'NEW BEST IMPACT!':'Can you beat that with another vehicle?');$('game').dataset.destroyed=String(destruction);
+ const grade=destruction>=25?'S':destruction>=19?'A':destruction>=12?'B':destruction>=6?'C':'D';
+ $('result-copy').textContent='RANK '+grade+' · '+destruction+' objects moved. '+(impactValue>previousBest?'NEW BEST IMPACT!':'Try another vehicle or arena to beat your score.');$('game').dataset.destroyed=String(destruction);$('game').dataset.impactGrade=grade;
  $('result').classList.add('show');carBody.setLinvel({x:0,y:0,z:0},true);carBody.setAngvel({x:0,y:0,z:0},true);
 }
 function updatePhysics(dt:number) {
