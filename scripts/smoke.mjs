@@ -80,6 +80,14 @@ try {
   if (!(await mobilePage.locator('.vehicle-panel').isVisible()) || !(await mobilePage.locator('.arena-panel').isVisible())) throw new Error('Change Test did not restore mobile vehicle and arena selectors.');
   await mobilePage.locator('[data-car="1"]').click();
   if (!(await mobilePage.locator('[data-car="1"]').getAttribute('class'))?.includes('active')) throw new Error('Vehicle selection was not usable after Change Test.');
+  // Run a second crash in the same page to catch stale result/physics state after a reset.
+  await mobilePage.locator('#launch').click();
+  await mobilePage.waitForTimeout(6500);
+  const replayResult = await mobilePage.locator('#result').evaluate(el => el.classList.contains('show'));
+  const replayCopy = await mobilePage.locator('#result-copy').innerText();
+  if (!replayResult) throw new Error('Second mobile crash did not reach the results state after Change Test.');
+  if (/^0 objects moved/.test(replayCopy)) throw new Error('Second mobile crash reported no moved objects: ' + replayCopy);
+  if (mobileErrors.length) throw new Error('Mobile browser runtime errors after replay: ' + mobileErrors.join(' | '));
   await mobilePage.close();
 
   console.log('SMOKE TEST PASSED: desktop and mobile browsers loaded, Bridge initialized, 7 vehicles and 6 arenas rendered, selector interactions worked, and crash/destruction results displayed.');
