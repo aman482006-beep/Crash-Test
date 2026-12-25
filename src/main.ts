@@ -247,7 +247,7 @@ function renderSelectors() {
  const carEmojis=['🚗','🏎️','🚙','🏁','🚐','🛻','🚌'];
  $('vehicle-list').innerHTML=cars.map((c,i)=>'<button class="vehicle '+(i===selectedCar?'active':'')+'" data-car="'+i+'"><span>'+carEmojis[i]+'</span><b>'+c.name+'</b><small>'+['BALANCED','HIGH SPEED','HEAVY HITTER','OFF-ROAD','UTILITY','MAXIMUM MASS','HEAVY DUTY'][i]+'</small></button>').join('');
  $('map-list').innerHTML=arenas.map((a,i)=>'<button class="arena-choice '+(i===selectedArena?'active':'')+'" data-arena="'+i+'"><span class="arena-icon">'+a.icon+'</span><span><b>'+a.name+'</b><small>'+a.subtitle+'</small></span><i>›</i></button>').join('');
- document.querySelectorAll<HTMLButtonElement>('[data-car]').forEach(b=>b.onclick=()=>{selectedCar=Number(b.dataset.car);updateUI();resetCarOnly();toast(cars[selectedCar].name+' READY');});
+ document.querySelectorAll<HTMLButtonElement>('[data-car]').forEach(b=>b.onclick=()=>{selectedCar=Number(b.dataset.car);rebuildTest();toast(cars[selectedCar].name+' READY');});
  document.querySelectorAll<HTMLButtonElement>('[data-arena]').forEach(b=>b.onclick=()=>{selectedArena=Number(b.dataset.arena);rebuildTest();});
 }
 function playTone(freq:number,duration:number,type:OscillatorType='sine',volume=.05) {
@@ -420,7 +420,7 @@ async function start() {
  await RAPIER.init();
  world=new RAPIER.World({x:0,y:-9.81,z:0});
  world.integrationParameters.numSolverIterations=6;
- initThree();initUI();buildArena();
+ initThree();initUI();buildArena();$('game').setAttribute('data-ready','true');
  lastTime=performance.now();requestAnimationFrame(frame);
 }
 start().catch(error=>{console.error(error);toast('3D PHYSICS FAILED TO START · '+String(error));});
