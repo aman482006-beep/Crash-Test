@@ -536,6 +536,7 @@ async function initializePlatformBridge() {
   await loadProgress();
  } catch(error) {
   console.warn('Playgama Bridge initialization failed; running standalone:',error);
+  $('game').dataset.bridgeError=error instanceof Error?error.message:String(error);
   bridgeReady=false;
   await loadProgress();
  }
