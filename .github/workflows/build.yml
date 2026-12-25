@@ -1,0 +1,52 @@
+name: Build and package Playables game
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Install dependencies
+        run: npm install
+      - name: Type-check and production build
+        run: npm run build
+      - name: Check package size and create upload ZIP
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f dist/index.html
+          SIZE=$(du -sb dist | cut -f1)
+          echo "Uncompressed dist size: $SIZE bytes"
+          if [ "$SIZE" -gt 31457280 ]; then
+            echo "Build exceeds the 30 MiB target."
+            exit 1
+          fi
+          cd dist
+          zip -qr ../Crash-Test-Lab-Playables.zip .
+          cd ..
+          ZIP_SIZE=$(stat -c%s Crash-Test-Lab-Playables.zip)
+          echo "Upload ZIP size: $ZIP_SIZE bytes"
+          if [ "$ZIP_SIZE" -gt 31457280 ]; then
+            echo "Upload ZIP exceeds the 30 MiB target."
+            exit 1
+          fi
+      - name: Upload playable build
+        uses: actions/upload-artifact@v4
+        with:
+          name: Crash-Test-Lab-Playables
+          path: Crash-Test-Lab-Playables.zip
+          if-no-files-found: error
+          retention-days: 30
