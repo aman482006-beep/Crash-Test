@@ -8,7 +8,8 @@ const browser = await chromium.launch({
 try {
   const page = await browser.newPage({ viewport: { width: 1365, height: 860 } });
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto('http://127.0.0.1:4173/', { waitUntil: 'domcontentloaded', timeout: 30000 });
+  page.on('console', message => { if(message.type()==='error')errors.push('console: '+message.text()); });
+  await page.goto('http://127.0.0.1:4173/?platform_id=mock', { waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForSelector('#game[data-ready="true"]', { timeout: 30000 });
 
   const carCount = await page.locator('[data-car]').count();
@@ -16,7 +17,7 @@ try {
   if (carCount !== 7) throw new Error('Expected 7 selectable vehicles; found ' + carCount);
   if (arenaCount !== 6) throw new Error('Expected 6 selectable arenas; found ' + arenaCount);
   const bridgeReady = await page.locator('#game').getAttribute('data-bridge-ready');
-  if (bridgeReady !== 'true') throw new Error('Playgama Bridge did not initialize in the local mock platform.');
+  if (bridgeReady !== 'true') { const bridgeError=await page.locator('#game').getAttribute('data-bridge-error'); throw new Error('Playgama Bridge did not initialize in mock mode: '+bridgeError); }
   if (await page.locator('.mobile-steer').isVisible()) throw new Error('Touch steering is visible on a desktop device.');
   for (let i=0;i<carCount;i++) { await page.locator('[data-car="'+i+'"]').click(); if(!(await page.locator('[data-car="'+i+'"]').getAttribute('class'))?.includes('active')) throw new Error('Vehicle selection failed for index '+i); }
   for (let i=0;i<arenaCount;i++) { await page.locator('[data-arena="'+i+'"]').click(); if(!(await page.locator('[data-arena="'+i+'"]').getAttribute('class'))?.includes('active')) throw new Error('Arena selection failed for index '+i); }
