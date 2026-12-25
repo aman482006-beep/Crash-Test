@@ -165,7 +165,16 @@ function removeCar() {
 function resetWorldObjects() {
  for(const b of arenaBodies) world.removeRigidBody(b);
  arenaBodies=[];
- for(const m of arenaMeshes) {scene.remove(m); if(m instanceof THREE.Mesh) m.geometry.dispose();}
+ for(const m of arenaMeshes) {
+  scene.remove(m);
+  if(m instanceof THREE.Mesh) {
+   m.geometry.dispose();
+   // Arena title labels allocate a fresh CanvasTexture on every rebuild.
+   // Dispose that per-arena GPU resource before dropping the mesh reference.
+   const materials=Array.isArray(m.material)?m.material:[m.material];
+   for(const material of materials) if(material instanceof THREE.MeshBasicMaterial && material.map) { material.map.dispose(); material.map=null; }
+  }
+ }
  arenaMeshes=[];
  for(const d of debris) {if(d.body) world.removeRigidBody(d.body);scene.remove(d.mesh);d.mesh.geometry.dispose();}
  debris=[]; targets=[];
@@ -476,6 +485,7 @@ function initThree() {
  const rim=new THREE.PointLight(0xff7251,55,34);rim.position.set(0,8,6);scene.add(rim);
  window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);const coarse=matchMedia('(pointer:coarse)').matches;renderer.setPixelRatio(Math.min(devicePixelRatio,coarse?1.15:1.6));});
 }
+let qaFrame=0;
 function frame(now:number) {
  if(platformPaused){animationFrameId=0;return;}
  animationFrameId=requestAnimationFrame(frame);
@@ -490,6 +500,11 @@ function frame(now:number) {
  if(shake>0){camera.position.x+=(Math.random()-.5)*shake*.3;camera.position.y+=(Math.random()-.5)*shake*.23;}
  if(impactFlash>0)renderer.toneMappingExposure=1.1+impactFlash*.3;else renderer.toneMappingExposure=1.1;
  renderer.render(scene,camera);
+ if(new URLSearchParams(location.search).has('qa') && (++qaFrame%30===0)) {
+  const game=$('game');
+  game.dataset.renderGeometries=String(renderer.info.memory.geometries);
+  game.dataset.renderTextures=String(renderer.info.memory.textures);
+ }
 }
 
 function sendPlatformMessage(message:string) {
