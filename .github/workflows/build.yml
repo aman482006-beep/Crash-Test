@@ -22,6 +22,21 @@ jobs:
         run: npm install
       - name: Type-check and production build
         run: npm run build
+      - name: Install headless Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Browser gameplay smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/vite-preview.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill $SERVER_PID 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4173/ >/dev/null
+          npm run test:smoke
       - name: Check package size and create upload ZIP
         shell: bash
         run: |
@@ -46,6 +61,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Crash-Test-Lab-Playables
-          path: Crash-Test-Lab-Playables.zip
+          path: |
+            Crash-Test-Lab-Playables.zip
+            smoke-test.png
           if-no-files-found: error
           retention-days: 30
