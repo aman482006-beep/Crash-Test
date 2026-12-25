@@ -37,9 +37,10 @@ Every push to main runs GitHub Actions:
 1. Installs dependencies and runs TypeScript checking.
 2. Builds the production Vite bundle.
 3. Installs headless Chromium and runs a browser gameplay smoke test.
-4. Verifies 7 vehicles, 6 arenas, Bridge initialization, desktop control visibility, selection and a crash that displaces destructible props.
-5. Checks the package budget and creates Crash-Test-Lab-Playables.zip.
-6. Uploads the ZIP as a downloadable GitHub Actions artifact.
+4. Verifies 7 vehicles, 6 arenas, Bridge initialization, desktop control visibility, selector interactions and a crash that displaces destructible props.
+5. Repeats a portrait mobile pass to verify device detection, touch controls and a complete crash result.
+6. Checks the package budget and creates Crash-Test-Lab-Playables.zip.
+7. Uploads the ZIP as a downloadable GitHub Actions artifact.
 
 Open the repository's Actions tab, open the latest successful Build and package Playables game run, and download the Crash-Test-Lab-Playables artifact. Extracting the ZIP should show index.html at the package root.
 
@@ -49,7 +50,7 @@ Open the repository's Actions tab, open the latest successful Build and package 
 - Cars are original procedural low-poly game meshes, not imported manufacturer-accurate models.
 - Vehicle motion is arcade launch/steering physics; this is not a full drivetrain, suspension, tire-contact or soft-body vehicle simulator.
 - Damage uses detachable panels and separate physics debris, not per-vertex crumple-zone deformation.
-- No external runtime assets or analytics calls are required. The Playgama Bridge SDK is bundled locally.
+- Game art and sound are generated locally; there are no remote model, texture or music downloads. The Playgama Bridge core runtime is bundled locally. On a publishing host, its platform adapter may communicate with that platform's SDK/services as required by the host.
 
 ## Before publisher submission
 
