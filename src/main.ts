@@ -504,6 +504,9 @@ function frame(now:number) {
   const game=$('game');
   game.dataset.renderGeometries=String(renderer.info.memory.geometries);
   game.dataset.renderTextures=String(renderer.info.memory.textures);
+  // Rapier set sizes expose live physics allocations for QA reset-soak assertions.
+  game.dataset.physicsBodies=String(world.bodies.len());
+  game.dataset.physicsColliders=String(world.colliders.len());
  }
 }
 
