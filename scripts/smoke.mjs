@@ -25,6 +25,12 @@ try {
   for (let i=0;i<arenaCount;i++) { await page.locator('[data-arena="'+i+'"]').click(); if(!(await page.locator('[data-arena="'+i+'"]').getAttribute('class'))?.includes('active')) throw new Error('Arena selection failed for index '+i); }
   await page.locator('[data-car="5"]').click();
   await page.locator('[data-arena="2"]').click();
+  // Arrow keys should adjust a focused launch-power slider, not steer the car.
+  await page.locator('#power').fill('50');
+  await page.locator('#power').focus();
+  await page.locator('#power').press('ArrowRight');
+  const adjustedPower = await page.locator('#power').inputValue();
+  if (adjustedPower !== '51') throw new Error('Focused launch-power slider did not receive ArrowRight; value=' + adjustedPower);
   await page.locator('#power').fill('100');
   await page.locator('#launch').click();
   await page.waitForTimeout(6500);
@@ -68,6 +74,12 @@ try {
   if (!mobileResult) throw new Error('Mobile crash test did not reach the results state.');
   if (mobileErrors.length) throw new Error('Mobile browser runtime errors: '+mobileErrors.join(' | '));
   await mobilePage.screenshot({ path: 'smoke-test-mobile.png', fullPage: false });
+  // The result screen's Change Test action must bring the hidden selectors back.
+  await mobilePage.locator('#change').click();
+  if (await mobilePage.locator('#result').evaluate(el => el.classList.contains('show'))) throw new Error('Change Test did not close the result report.');
+  if (!(await mobilePage.locator('.vehicle-panel').isVisible()) || !(await mobilePage.locator('.arena-panel').isVisible())) throw new Error('Change Test did not restore mobile vehicle and arena selectors.');
+  await mobilePage.locator('[data-car="1"]').click();
+  if (!(await mobilePage.locator('[data-car="1"]').getAttribute('class'))?.includes('active')) throw new Error('Vehicle selection was not usable after Change Test.');
   await mobilePage.close();
 
   console.log('SMOKE TEST PASSED: desktop and mobile browsers loaded, Bridge initialized, 7 vehicles and 6 arenas rendered, selector interactions worked, and crash/destruction results displayed.');
