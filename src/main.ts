@@ -418,7 +418,7 @@ function initUI() {
  $('change').addEventListener('click',()=>{$('result').classList.remove('show');$('welcome').classList.add('hidden');});
  $('sound').addEventListener('click',()=>{soundOn=!soundOn;$('sound').textContent=soundOn?'♫ SOUND ON':'♪ SOUND OFF';if(soundOn)playTone(520,.1);});
 
- const press=(id:string,dir:number)=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();steering=dir;});b.addEventListener('pointerup',()=>{if(steering===dir)steering=0;});b.addEventListener('pointerleave',()=>{if(steering===dir)steering=0;});};
+ const press=(id:string,dir:number)=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();steering=dir;});b.addEventListener('pointerup',()=>{if(steering===dir)steering=0;});b.addEventListener('pointerleave',()=>{if(steering===dir)steering=0;});b.addEventListener('pointercancel',()=>{if(steering===dir)steering=0;});b.addEventListener('lostpointercapture',()=>{if(steering===dir)steering=0;});};
  press('left-steer',-1);press('right-steer',1);
  window.addEventListener('keydown',e=>{
   if(['Space','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
@@ -487,11 +487,10 @@ async function saveProgress() {
 async function showInterstitialAtBreak() {
  if(!bridgeReady||!bridge.advertisement.isInterstitialSupported)return;
  try {
-  bridge.advertisement.preloadInterstitial();
   await new Promise<void>((resolve)=>{
    let finished=false;
    const finish=()=>{if(finished)return;finished=true;window.clearTimeout(timer);pendingAdResolve=null;resolve();};
-   const timer=window.setTimeout(finish,15000);
+   const timer=window.setTimeout(()=>{resumeGame();finish();},15000);
    pendingAdResolve=finish;
    bridge.advertisement.showInterstitial();
    if(bridge.advertisement.interstitialState===INTERSTITIAL_STATE.FAILED)finish();
@@ -526,6 +525,7 @@ async function initializePlatformBridge() {
    else if(platformAudioEnabled&&soundOn&&audioCtx?.state==='suspended'&&!platformPaused)void audioCtx.resume();
   });
   bridge.advertisement.setMinimumDelayBetweenInterstitial(90);
+  if(bridge.advertisement.isInterstitialSupported)bridge.advertisement.preloadInterstitial();
   bridge.advertisement.on(EVENT_NAME.INTERSTITIAL_STATE_CHANGED,(state:string)=>{
    if(state===INTERSTITIAL_STATE.OPENED)pauseGame();
    if(state===INTERSTITIAL_STATE.CLOSED||state===INTERSTITIAL_STATE.FAILED) {
