@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
+import bridge from '@playgama/bridge';
+import { EVENT_NAME, INTERSTITIAL_STATE } from '@playgama/bridge/constants';
 import './style.css';
 
 type CarKind = 'hatch'|'sport'|'muscle'|'buggy'|'van'|'monster'|'bus';
@@ -32,7 +34,7 @@ const app = document.querySelector<HTMLDivElement>('#app')!;
 app.innerHTML =
 '<main id="game">'+
 '<canvas id="scene"></canvas><div class="vignette"></div><div class="grain"></div>'+
-'<header class="topbar"><div class="brand"><div class="brand-mark">✹</div><div><b>CRASH TEST LAB</b><small>VEHICLE IMPACT DIVISION</small></div></div><div class="top-stats"><div class="stat">CREDITS <b id="credits">1,250</b></div><div class="stat">BEST IMPACT <b id="best">0</b></div></div></header>'+
+'<header class="topbar"><div class="brand"><div class="brand-mark">✹</div><div><b>CRASH TEST LAB</b><small>VEHICLE IMPACT DIVISION</small></div></div><div class="top-stats"><div class="stat">CREDITS <b id="credits">1,250</b></div><div class="stat">BEST IMPACT <b id="best">0</b></div><button class="sound-btn" id="sound" aria-label="Toggle sound">♫ SOUND ON</button></div></header>'+
 '<div class="objective" id="objective"><i></i><span>MISSION 01</span> BREAK THROUGH THE TEST WALL</div>'+
 '<aside class="panel vehicle-panel"><div class="eyebrow">01 / VEHICLE SELECT</div><h2>CHOOSE YOUR TEST CAR</h2><div class="vehicle-grid" id="vehicle-list"></div><div class="panel-rule"></div><div class="eyebrow">VEHICLE TELEMETRY</div><div class="telemetry" id="specs"></div></aside>'+
 '<aside class="panel arena-panel"><div class="eyebrow">02 / TEST LOCATION</div><h2>SELECT ARENA</h2><div class="arena-sub" id="map-subtitle">THE CLASSIC CONCRETE TEST</div><div class="arena-list" id="map-list"></div></aside>'+
@@ -40,8 +42,8 @@ app.innerHTML =
 '<div class="toast" id="toast"></div>'+
 '<div class="mobile-steer"><button id="left-steer">◀</button><button id="right-steer">▶</button></div>'+
 '<footer class="bottom-hud"><div class="power-card"><div class="control-head"><span>LAUNCH POWER</span><b id="power-value">85%</b></div><input id="power" type="range" min="25" max="100" value="85"></div><button class="launch-btn" id="launch">▶ LAUNCH</button><button class="reset-btn" id="reset">↻ RESET TEST</button></footer>'+
-'<div class="help">A / D OR ← / → STEER<br>W / SPACE LAUNCH · R RESET</div>'+
-'<div class="overlay" id="welcome"><div class="welcome-card"><div class="welcome-art">🚘<span>💥</span></div><div class="eyebrow">THE IMPACT EXPERIMENTS BEGIN</div><h1>CRASH TEST<br><em>LAB</em></h1><p>Seven purpose-built vehicles. Six destructive arenas. Build momentum, smash the target wall and chase the biggest impact score.</p><div class="welcome-facts"><span>7 VEHICLES</span><span>6 ARENAS</span><span>3D PHYSICS</span></div><button class="launch-btn" id="start">ENTER THE LAB <b>→</b></button><small>Best experienced with sound on. Use WASD or touch controls.</small></div></div>'+
+'<div class="help" id="control-hint">A / D OR ← / → STEER<br>W / SPACE LAUNCH · R RESET</div>'+
+'<div class="overlay" id="welcome"><div class="welcome-card"><div class="welcome-art">🚘<span>💥</span></div><div class="eyebrow">THE IMPACT EXPERIMENTS BEGIN</div><h1>CRASH TEST<br><em>LAB</em></h1><p>Seven purpose-built vehicles. Six destructive arenas. Build momentum, smash the target wall and chase the biggest impact score.</p><div class="welcome-facts"><span>7 VEHICLES</span><span>6 ARENAS</span><span>3D PHYSICS</span></div><button class="launch-btn" id="start">ENTER THE LAB <b>→</b></button><small id="welcome-hint">Best experienced with sound on. Use WASD or touch controls.</small></div></div>'+
 '<div class="result-overlay" id="result"><div class="result-card"><div class="eyebrow">TEST REPORT</div><h2>IMPACT COMPLETE</h2><strong id="result-score">0</strong><span>FINAL IMPACT SCORE</span><p id="result-copy">Nice hit. Try a different car or arena.</p><div class="result-actions"><button id="again" class="launch-btn">RUN IT AGAIN</button><button id="change" class="reset-btn">CHANGE TEST</button></div></div></div>'+
 '</main>';
 
@@ -52,7 +54,8 @@ let scene:THREE.Scene, camera:THREE.PerspectiveCamera, renderer:THREE.WebGLRende
 let carModel:CarModel, targets:Target[] = [], arenaBodies:RAPIER.RigidBody[] = [], arenaMeshes:THREE.Object3D[] = [], debris:Debris[] = [];
 let launched = false, impactHandled = false, resultShown = false, elapsed = 0, scoreTimer = -1, impactValue = 0, pendingImpactSpeed = 0, lastApproachSpeed = 0;
 let steering = 0, slowMotion = 1, impactFlash = 0, audioCtx:AudioContext|null = null;
-let bridgeApi:any = null, bridgeReady=false, platformPaused=false, platformAudioEnabled=true, animationFrameId=0;
+let bridgeReady=false, platformPaused=false, platformAudioEnabled=true, animationFrameId=0;
+let pendingAdResolve:(()=>void)|null=null;
 let fixedAccumulator = 0, lastTime = 0, shake = 0, launchStartedAt = 0, resultDueAt = 0;
 const materialCache = new Map<string,THREE.MeshStandardMaterial>();
 const clock = new THREE.Clock();
@@ -308,12 +311,36 @@ function countDestroyed() {
  }
  return count;
 }
+function kickTargetWall(speed:number) {
+ const carPos=carBody.translation();
+ const velocity=carBody.linvel();
+ const safeSpeed=Math.max(7,Math.min(28,speed));
+ let touched=0;
+ for(const target of targets) {
+  const p=target.body.translation();
+  const dx=p.x-carPos.x, dz=p.z-carPos.z;
+  const distance=Math.hypot(dx,dz);
+  if(distance>8)continue;
+  const falloff=Math.max(.15,1-distance/8);
+  const side=dx/(Math.abs(dx)+1.4);
+  const impulse={
+   x:(side*safeSpeed*.75 + velocity.x*.18)*falloff,
+   y:(1.5+safeSpeed*.18)*falloff,
+   z:(-safeSpeed*2.25 + velocity.z*.12)*falloff
+  };
+  target.body.applyImpulse(impulse,true);
+  target.body.applyTorqueImpulse({x:(Math.random()-.5)*safeSpeed*.28,y:(Math.random()-.5)*safeSpeed*.18,z:(Math.random()-.5)*safeSpeed*.28},true);
+  touched++;
+ }
+ $('game').dataset.targetKickCount=String(touched);
+}
 function registerImpact(speed:number) {
  if(impactHandled)return;
  // Commit the result timer and score input before optional visual/audio effects.
  // A cosmetic debris error must never prevent a crash from resolving.
  impactHandled=true;
  pendingImpactSpeed=Math.max(speed,lastApproachSpeed);
+ try { kickTargetWall(pendingImpactSpeed); } catch(error) { console.warn('Impact impulse assist skipped:',error); }
  impactValue=0;
  scoreTimer=.85;resultDueAt=performance.now()+850;
  slowMotion=.27;
@@ -389,6 +416,7 @@ function initUI() {
  $('start').addEventListener('click',()=>{$('welcome').classList.add('hidden');playTone(440,.12);});
  $('again').addEventListener('click',async()=>{$('result').classList.remove('show');await showInterstitialAtBreak();rebuildTest();});
  $('change').addEventListener('click',()=>{$('result').classList.remove('show');$('welcome').classList.add('hidden');});
+ $('sound').addEventListener('click',()=>{soundOn=!soundOn;$('sound').textContent=soundOn?'♫ SOUND ON':'♪ SOUND OFF';if(soundOn)playTone(520,.1);});
 
  const press=(id:string,dir:number)=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();steering=dir;});b.addEventListener('pointerup',()=>{if(steering===dir)steering=0;});b.addEventListener('pointerleave',()=>{if(steering===dir)steering=0;});};
  press('left-steer',-1);press('right-steer',1);
@@ -431,13 +459,13 @@ function frame(now:number) {
 }
 
 function sendPlatformMessage(message:string) {
- if(!bridgeReady||!bridgeApi?.platform?.sendMessage)return;
- try { bridgeApi.platform.sendMessage(message); } catch(error) { console.warn('Bridge lifecycle message failed:',message,error); }
+ if(!bridgeReady)return;
+ try { void bridge.platform.sendMessage(message); } catch(error) { console.warn('Bridge lifecycle message failed:',message,error); }
 }
 async function loadProgress() {
- if(bridgeReady&&bridgeApi?.storage?.get) {
+ if(bridgeReady) {
   try {
-   const values=await bridgeApi.storage.get(['ctl-credits','ctl-best']);
+   const values=await bridge.storage.get(['ctl-credits','ctl-best']);
    if(Array.isArray(values)) {
     credits=Math.max(0,Number(values[0])||credits);
     best=Math.max(0,Number(values[1])||best);
@@ -448,18 +476,29 @@ async function loadProgress() {
  try { credits=Number(localStorage.getItem('ctl-credits'))||credits;best=Number(localStorage.getItem('ctl-best'))||best; } catch { /* Storage can be unavailable in embedded browsers. */ }
 }
 async function saveProgress() {
- if(bridgeReady&&bridgeApi?.storage?.set) {
+ if(bridgeReady) {
   try {
-   await bridgeApi.storage.set(['ctl-credits','ctl-best'],[credits,best]);
+   await bridge.storage.set(['ctl-credits','ctl-best'],[credits,best]);
    return;
   } catch(error) { console.warn('Bridge cloud save failed:',error); }
  }
  try { localStorage.setItem('ctl-credits',String(credits));localStorage.setItem('ctl-best',String(best)); } catch { /* Storage can be unavailable in embedded browsers. */ }
 }
 async function showInterstitialAtBreak() {
- if(!bridgeReady||!bridgeApi?.advertisement?.isInterstitialSupported||!bridgeApi?.advertisement?.showInterstitial)return;
- try { await bridgeApi.advertisement.showInterstitial(); }
- catch(error) { console.info('Interstitial unavailable; returning to gameplay:',error); }
+ if(!bridgeReady||!bridge.advertisement.isInterstitialSupported)return;
+ try {
+  bridge.advertisement.preloadInterstitial();
+  await new Promise<void>((resolve)=>{
+   let finished=false;
+   const finish=()=>{if(finished)return;finished=true;window.clearTimeout(timer);pendingAdResolve=null;resolve();};
+   const timer=window.setTimeout(finish,15000);
+   pendingAdResolve=finish;
+   bridge.advertisement.showInterstitial();
+   if(bridge.advertisement.interstitialState===INTERSTITIAL_STATE.FAILED)finish();
+  });
+ } catch(error) {
+  console.info('Interstitial unavailable; returning to gameplay:',error);
+ }
 }
 function pauseGame() {
  if(platformPaused)return;
@@ -475,44 +514,55 @@ function resumeGame() {
  if(!animationFrameId)animationFrameId=requestAnimationFrame(frame);
 }
 async function initializePlatformBridge() {
- bridgeApi=(window as any).bridge||null;
- if(!bridgeApi?.initialize) {
-  console.warn('Playgama Bridge not detected; running standalone.');
-  await loadProgress();
-  return;
- }
  try {
-  await bridgeApi.initialize();
+  await bridge.initialize();
   bridgeReady=true;
-  platformAudioEnabled=bridgeApi.platform?.isAudioEnabled!==false;
-  const events=bridgeApi.EVENT_NAME||{};
-  if(bridgeApi.platform?.on&&events.PAUSE_STATE_CHANGED) {
-   bridgeApi.platform.on(events.PAUSE_STATE_CHANGED,(isPaused:boolean)=>{if(isPaused)pauseGame();else resumeGame();});
-  }
-  if(bridgeApi.platform?.on&&events.AUDIO_STATE_CHANGED) {
-   bridgeApi.platform.on(events.AUDIO_STATE_CHANGED,(isEnabled:boolean)=>{platformAudioEnabled=Boolean(isEnabled);if(!platformAudioEnabled&&audioCtx?.state==='running')void audioCtx.suspend();});
-  }
+  platformAudioEnabled=bridge.platform.isAudioEnabled;
+  platformPaused=bridge.platform.isPaused;
+  bridge.platform.on(EVENT_NAME.PAUSE_STATE_CHANGED,(isPaused:boolean)=>{if(isPaused)pauseGame();else resumeGame();});
+  bridge.platform.on(EVENT_NAME.AUDIO_STATE_CHANGED,(isEnabled:boolean)=>{
+   platformAudioEnabled=Boolean(isEnabled);
+   if(!platformAudioEnabled&&audioCtx?.state==='running')void audioCtx.suspend();
+   else if(platformAudioEnabled&&soundOn&&audioCtx?.state==='suspended'&&!platformPaused)void audioCtx.resume();
+  });
+  bridge.advertisement.setMinimumDelayBetweenInterstitial(90);
+  bridge.advertisement.on(EVENT_NAME.INTERSTITIAL_STATE_CHANGED,(state:string)=>{
+   if(state===INTERSTITIAL_STATE.OPENED)pauseGame();
+   if(state===INTERSTITIAL_STATE.CLOSED||state===INTERSTITIAL_STATE.FAILED) {
+    resumeGame();
+    if(pendingAdResolve)pendingAdResolve();
+   }
+  });
   await loadProgress();
  } catch(error) {
   console.warn('Playgama Bridge initialization failed; running standalone:',error);
   bridgeReady=false;
   await loadProgress();
  }
+ $('credits').textContent=credits.toLocaleString();
+ $('best').textContent=best.toLocaleString();
+ const deviceType=bridgeReady?bridge.device.type:(navigator.maxTouchPoints>0?'mobile':'desktop');
+ $('game').dataset.device=String(deviceType||'desktop');
+ const touchDevice=deviceType==='mobile'||deviceType==='tablet';
+ $('control-hint').textContent=touchDevice?'TOUCH TO STEER · TAP LAUNCH':'A / D OR ← / → STEER · W / SPACE LAUNCH · R RESET';
+ $('welcome-hint').textContent=touchDevice?'Use the on-screen arrows to steer and tap LAUNCH.':'Use A / D or arrow keys to steer. Press Space to launch.';
 }
-document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame();else resumeGame();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame();else if(!bridgeReady||!bridge.platform.isPaused)resumeGame();});
+document.addEventListener('contextmenu',event=>event.preventDefault());
 
 async function start() {
  await RAPIER.init();
  world=new RAPIER.World({x:0,y:-9.81,z:0});
  world.integrationParameters.numSolverIterations=6;
+ initThree();
+ initUI();
  await initializePlatformBridge();
- await RAPIER.init();
- world=new RAPIER.World({x:0,y:-9.81,z:0});
- world.integrationParameters.numSolverIterations=6;
- initThree();initUI();buildArena();$('game').setAttribute('data-ready','true');
+ buildArena();
+ $('game').setAttribute('data-ready','true');
  $('game').dataset.bridgeReady=String(bridgeReady);
- $('game').dataset.bridgePlatform=String(bridgeApi?.platform?.id||'standalone');
+ $('game').dataset.bridgePlatform=String(bridgeReady?bridge.platform.id:'standalone');
  sendPlatformMessage('game_ready');
- lastTime=performance.now();animationFrameId=requestAnimationFrame(frame);
+ lastTime=performance.now();
+ if(!platformPaused)animationFrameId=requestAnimationFrame(frame);
 }
 start().catch(error=>{console.error(error);toast('3D PHYSICS FAILED TO START · '+String(error));});
