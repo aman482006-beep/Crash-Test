@@ -88,6 +88,19 @@ try {
   if (!replayResult) throw new Error('Second mobile crash did not reach the results state after Change Test.');
   if (/^0 objects moved/.test(replayCopy)) throw new Error('Second mobile crash reported no moved objects: ' + replayCopy);
   if (mobileErrors.length) throw new Error('Mobile browser runtime errors after replay: ' + mobileErrors.join(' | '));
+  // Continue the soak for three more cycles: five consecutive crashes in one page.
+  for (let cycle = 3; cycle <= 5; cycle++) {
+    await mobilePage.locator('#change').click();
+    if (!(await mobilePage.locator('.vehicle-panel').isVisible()) || !(await mobilePage.locator('.arena-panel').isVisible())) throw new Error('Selectors were not restored before replay cycle ' + cycle);
+    await mobilePage.locator('[data-car="' + (cycle % 7) + '"]').click();
+    await mobilePage.locator('#launch').click();
+    await mobilePage.waitForTimeout(6500);
+    const cycleResult = await mobilePage.locator('#result').evaluate(el => el.classList.contains('show'));
+    const cycleCopy = await mobilePage.locator('#result-copy').innerText();
+    if (!cycleResult) throw new Error('Mobile crash cycle ' + cycle + ' did not reach results.');
+    if (/^0 objects moved/.test(cycleCopy)) throw new Error('Mobile crash cycle ' + cycle + ' reported no moved objects: ' + cycleCopy);
+    if (mobileErrors.length) throw new Error('Mobile runtime errors after cycle ' + cycle + ': ' + mobileErrors.join(' | '));
+  }
   await mobilePage.close();
 
   console.log('SMOKE TEST PASSED: desktop and mobile browsers loaded, Bridge initialized, 7 vehicles and 6 arenas rendered, selector interactions worked, and crash/destruction results displayed.');
