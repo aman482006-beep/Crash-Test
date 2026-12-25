@@ -308,14 +308,21 @@ function countDestroyed() {
  return count;
 }
 function registerImpact(speed:number) {
- if(impactHandled)return;impactHandled=true;slowMotion=.27;shake=Math.min(1.2,speed/26);impactFlash=.65;
- detachParts(speed);
- const destruction=countDestroyed();
+ if(impactHandled)return;
+ // Commit the result timer and score input before optional visual/audio effects.
+ // A cosmetic debris error must never prevent a crash from resolving.
+ impactHandled=true;
  pendingImpactSpeed=Math.max(speed,lastApproachSpeed);
  impactValue=0;
- scoreTimer=1.1;
- playImpact();
- if(navigator.vibrate)navigator.vibrate([35,25,70]);
+ scoreTimer=.85;
+ slowMotion=.27;
+ shake=Math.min(1.2,speed/26);
+ impactFlash=.65;
+ let destruction=0;
+ try { detachParts(speed); } catch(error) { console.warn('Vehicle damage effect skipped:',error); }
+ try { destruction=countDestroyed(); } catch(error) { console.warn('Destruction tally skipped:',error); }
+ try { playImpact(); } catch(error) { console.warn('Impact audio skipped:',error); }
+ try { if(navigator.vibrate)navigator.vibrate([35,25,70]); } catch { /* vibration is optional */ }
  toast('IMPACT DETECTED · '+destruction+' OBJECTS DISPLACED');
 }
 function finishResult() {
