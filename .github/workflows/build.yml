@@ -2,7 +2,7 @@ name: Build and package Playables game
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'polish/**']
   workflow_dispatch:
 
 permissions:
