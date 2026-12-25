@@ -1,0 +1,9 @@
+{
+  "name": "crash-test-lab",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "vite --host 0.0.0.0", "build": "tsc -b && vite build", "preview": "vite preview --host 0.0.0.0" },
+  "dependencies": { "@dimforge/rapier3d-compat": "^0.15.1", "lucide": "^0.468.0", "three": "^0.172.0" },
+  "devDependencies": { "@types/three": "^0.172.0", "typescript": "^5.7.2", "vite": "^6.0.5" }
+}
