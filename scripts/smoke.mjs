@@ -40,8 +40,35 @@ try {
     const debug = await page.locator('#game').evaluate(el => ({ launched: el.dataset.launched, x: el.dataset.carX, y: el.dataset.carY, z: el.dataset.carZ, speed: el.dataset.carSpeed, approach: el.dataset.lastApproach, elapsed: el.dataset.elapsed, wallElapsed: el.dataset.wallElapsed, impact: el.dataset.impactHandled, result: el.dataset.resultShown, destroyed: el.dataset.destroyed }));
     throw new Error('Crash test did not reach the results state. Runtime telemetry: ' + JSON.stringify(debug));
   }
-  if (errors.length) throw new Error('Browser runtime errors: ' + errors.join(' | '));
-  console.log('SMOKE TEST PASSED: Web app loaded, 7 vehicles and 6 arenas rendered, selection and launch worked, results displayed.');
+  if (errors.length) throw new Error('Desktop browser runtime errors: ' + errors.join(' | '));
+
+  const mobilePage = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+    isMobile: true,
+    hasTouch: true,
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
+  });
+  const mobileErrors = [];
+  mobilePage.on('pageerror', error => mobileErrors.push(error.message));
+  mobilePage.on('console', message => { if(message.type()==='error')mobileErrors.push('console: '+message.text()); });
+  await mobilePage.goto('http://127.0.0.1:4173/?platform_id=mock', { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await mobilePage.waitForSelector('#game[data-ready="true"]', { timeout: 30000 });
+  await mobilePage.locator('.pg-loader-overlay').waitFor({ state: 'hidden', timeout: 15000 });
+  const mobileDevice = await mobilePage.locator('#game').getAttribute('data-device');
+  if (mobileDevice !== 'mobile' && mobileDevice !== 'tablet') throw new Error('Portrait browser was not identified as a touch device: '+mobileDevice);
+  if (!(await mobilePage.locator('.mobile-steer').isVisible())) throw new Error('Mobile steering controls are not visible in portrait mode.');
+  if (await mobilePage.locator('.help').isVisible()) throw new Error('Desktop keyboard hints should be hidden on touch devices.');
+  await mobilePage.locator('#start').click();
+  await mobilePage.locator('#launch').click();
+  await mobilePage.waitForTimeout(6500);
+  const mobileResult = await mobilePage.locator('#result').evaluate(el => el.classList.contains('show'));
+  if (!mobileResult) throw new Error('Mobile crash test did not reach the results state.');
+  if (mobileErrors.length) throw new Error('Mobile browser runtime errors: '+mobileErrors.join(' | '));
+  await mobilePage.screenshot({ path: 'smoke-test-mobile.png', fullPage: false });
+  await mobilePage.close();
+
+  console.log('SMOKE TEST PASSED: desktop and mobile browsers loaded, Bridge initialized, 7 vehicles and 6 arenas rendered, selector interactions worked, and crash/destruction results displayed.');
 } finally {
   await browser.close();
 }
