@@ -232,7 +232,7 @@ function resetCarOnly() {
  carModel=buildCar(d);
  launched=false;impactHandled=false;resultShown=false;elapsed=0;scoreTimer=-1;impactValue=0;pendingImpactSpeed=0;lastApproachSpeed=0;slowMotion=1;shake=0;
  $('impact').classList.remove('show');$('result').classList.remove('show');
- $('objective').innerHTML='<i></i><span>MISSION '+String(selectedArena+1).padStart(2,'0')+'</span> BREAK THROUGH THE TEST WALL';
+ $('objective').innerHTML='<i></i><span>MISSION '+String(selectedArena+1).padStart(2,'0')+'</span> HIT THE TEST WALL OR PROPS';
 }
 function rebuildTest() { buildArena(); updateUI(); toast('TEST RESET · '+arenas[selectedArena].name); }
 function updateUI() {
@@ -352,7 +352,7 @@ function updatePhysics(dt:number) {
   }
   const p=carBody.translation(),v=carBody.linvel(),speed=Math.hypot(v.x,v.y,v.z);
   const hardStop=elapsed>.35&&lastApproachSpeed>5&&speed<lastApproachSpeed*.35;
-  if(p.z < (-9.67 + cars[selectedCar].length*.48) || hardStop || (elapsed>2.8&&speed<1.3)) registerImpact(Math.max(speed,lastApproachSpeed));
+  if(p.z < (-9.67 + cars[selectedCar].length*.48) || hardStop || (elapsed>1.8&&speed<3.2) || elapsed>6.0) registerImpact(Math.max(speed,lastApproachSpeed));
   if(elapsed>7.5&&!impactHandled)registerImpact(speed);
   if(p.y < -5 || Math.abs(p.x)>18) {carBody.setTranslation({x:0,y:.55,z:-7},true);carBody.setLinvel({x:0,y:0,z:0},true);registerImpact(speed);}
  }
