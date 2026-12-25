@@ -144,7 +144,7 @@ function buildCar(def:CarDef):CarModel {
  // Wheel assemblies. These are visual wheels; chassis and debris are simulated by Rapier rigid bodies.
  const axles=def.kind==='bus'?[-.37,.0,.37]:[-.34,.34];
  for(const zf of axles) for(const side of [-1,1]) {
-  const g=new THREE.Group();g.position.set(side*(w*.49),-.22,zf*l);root.add(g);
+  const g=new THREE.Group();g.position.set(side*(w*.49),wheel-.52,zf*l);root.add(g);
   const tire=new THREE.Mesh(new THREE.CylinderGeometry(wheel,wheel,.26,20),rubber);tire.rotation.z=Math.PI/2;tire.castShadow=true;g.add(tire);
   const hub=new THREE.Mesh(new THREE.CylinderGeometry(wheel*.48,wheel*.48,.275,16),rim);hub.rotation.z=Math.PI/2;g.add(hub);
   const hubCore=new THREE.Mesh(new THREE.CylinderGeometry(wheel*.2,wheel*.2,.28,12),dark);hubCore.rotation.z=Math.PI/2;g.add(hubCore);
@@ -321,14 +321,14 @@ function finishResult() {
  if(resultShown)return;resultShown=true;launched=false;slowMotion=1;
  const destruction=countDestroyed();
  credits+=Math.max(25,Math.round(impactValue/45)+destruction*10);
- best=Math.max(best,impactValue);
+ const previousBest=best;best=Math.max(best,impactValue);
  try{localStorage.setItem('ctl-credits',String(credits));localStorage.setItem('ctl-best',String(best));}catch{}
  $('credits').textContent=credits.toLocaleString();$('best').textContent=best.toLocaleString();
  $('impact-score').textContent=impactValue.toLocaleString();$('impact-detail').textContent=destruction+' OBJECTS DISPLACED';
  $('impact').classList.add('show');
  $('result-score').textContent=impactValue.toLocaleString();
- $('result-copy').textContent=destruction+' objects moved. '+(impactValue>=best?'New best impact!':'Can you beat that with another vehicle?');
- $('result').classList.add('show');
+ $('result-copy').textContent=destruction+' objects moved. '+(impactValue>previousBest?'NEW BEST IMPACT!':'Can you beat that with another vehicle?');
+ $('result').classList.add('show');carBody.setLinvel({x:0,y:0,z:0},true);carBody.setAngvel({x:0,y:0,z:0},true);
 }
 function updatePhysics(dt:number) {
  if(!world)return;
@@ -348,7 +348,7 @@ function updatePhysics(dt:number) {
    carBody.applyTorqueImpulse({x:0,y:-steering*cars[selectedCar].mass*.0006*dt,z:0},true);
   }
   const p=carBody.translation(),v=carBody.linvel(),speed=Math.hypot(v.x,v.y,v.z);
-  if(p.z < -7.7 || (elapsed>2.8&&speed<1.3)) registerImpact(speed);
+  if(p.z < (-9.67 + cars[selectedCar].length*.48) || (elapsed>2.8&&speed<1.3)) registerImpact(speed);
   if(elapsed>7.5&&!impactHandled)registerImpact(speed);
   if(p.y < -5 || Math.abs(p.x)>18) {carBody.setTranslation({x:0,y:.55,z:-7},true);carBody.setLinvel({x:0,y:0,z:0},true);registerImpact(speed);}
  }
