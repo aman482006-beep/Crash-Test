@@ -42,7 +42,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Crash-Test-Lab-Smoke-Screenshot
-          path: smoke-test.png
+          path: |
+            smoke-test.png
+            smoke-test-mobile.png
           if-no-files-found: ignore
           retention-days: 7
       - name: Check package size and create upload ZIP
@@ -72,5 +74,6 @@ jobs:
           path: |
             Crash-Test-Lab-Playables.zip
             smoke-test.png
+            smoke-test-mobile.png
           if-no-files-found: error
           retention-days: 30
