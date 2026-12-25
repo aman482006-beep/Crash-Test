@@ -25,8 +25,10 @@ try {
 
   const resultVisible = await page.locator('#result').evaluate(el => el.classList.contains('show'));
   await page.screenshot({ path: 'smoke-test.png', fullPage: false });
+  const resultCopy = await page.locator('#result-copy').innerText();
+  if (resultVisible && /^0 objects moved/.test(resultCopy)) throw new Error('Crash animation completed but no destructible objects moved: ' + resultCopy);
   if (!resultVisible) {
-    const debug = await page.locator('#game').evaluate(el => ({ launched: el.dataset.launched, x: el.dataset.carX, y: el.dataset.carY, z: el.dataset.carZ, speed: el.dataset.carSpeed, approach: el.dataset.lastApproach, elapsed: el.dataset.elapsed, wallElapsed: el.dataset.wallElapsed, impact: el.dataset.impactHandled, result: el.dataset.resultShown }));
+    const debug = await page.locator('#game').evaluate(el => ({ launched: el.dataset.launched, x: el.dataset.carX, y: el.dataset.carY, z: el.dataset.carZ, speed: el.dataset.carSpeed, approach: el.dataset.lastApproach, elapsed: el.dataset.elapsed, wallElapsed: el.dataset.wallElapsed, impact: el.dataset.impactHandled, result: el.dataset.resultShown, destroyed: el.dataset.destroyed }));
     throw new Error('Crash test did not reach the results state. Runtime telemetry: ' + JSON.stringify(debug));
   }
   if (errors.length) throw new Error('Browser runtime errors: ' + errors.join(' | '));
