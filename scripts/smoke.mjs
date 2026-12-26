@@ -12,6 +12,9 @@ try {
   page.on('console', message => { if(message.type()==='error')errors.push('console: '+message.text()); });
   await page.goto('http://127.0.0.1:4173/?platform_id=mock&qa=1&qaSeed=424242', { waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForSelector('#game[data-ready="true"]', { timeout: 30000 });
+  const engineChunks = await page.evaluate(() => performance.getEntriesByType('resource').map(entry => entry.name));
+  if (!engineChunks.some(url => /vendor-three-[^/]+\\.js/.test(url))) throw new Error('Production build did not load the dedicated Three.js chunk.');
+  if (!engineChunks.some(url => /vendor-rapier-[^/]+\\.js/.test(url))) throw new Error('Production build did not load the dedicated Rapier chunk.');
 
   const carCount = await page.locator('[data-car]').count();
   const arenaCount = await page.locator('[data-arena]').count();
