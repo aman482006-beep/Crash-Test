@@ -232,3 +232,9 @@
 
 - CI run 92 failed before browser tests because the map helper block was inadvertently duplicated while composing the map builder. Removed only the second copy of the nine helpers; retained one shared implementation and the eight map-specific builder branches.
 - Re-run type-check/build and gameplay smoke on the corrected source before further gameplay tuning. No assertion was relaxed.
+
+
+## 2026-12-26 — Align driving smoke scenarios to the free-roam control model
+
+- CI source review found legacy smoke steps that still relied on a one-click automatic crash and selected the ice arena while asserting a desert report. Updated desktop runs to use the same BMW M4 + Desert inputs for seeded repeatability and hold W for the crash run; mobile first/replay/soak cycles now hold the GAS touch control instead of assuming an automatic launch.
+- The test summary now expects eight maps and real player-controlled driving. No product behaviour was weakened; this only aligns the test driver with the new gameplay controls.

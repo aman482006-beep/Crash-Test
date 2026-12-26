@@ -46,7 +46,7 @@ try {
   if (afterArenaSoak.bodies > beforeArenaSoak.bodies + 1 || afterArenaSoak.colliders > beforeArenaSoak.colliders + 1) throw new Error('Arena rebuild retained physics resources: before='+JSON.stringify(beforeArenaSoak)+' after='+JSON.stringify(afterArenaSoak));
   // Geometry counts can fluctuate as arena meshes are recreated; do not treat them as a leak signal here.
   await page.locator('[data-car="1"]').click();
-  await page.locator('[data-arena="2"]').click();
+  await page.locator('[data-arena="1"]').click();
   // Arrow keys should adjust a focused launch-power slider, not steer the car.
   await page.locator('#power').fill('50');
   await page.locator('#power').focus();
@@ -83,11 +83,11 @@ try {
   const desktopFirstScore = Number((await page.locator('#result-score').innerText()).replace(/,/g, ''));
   const desktopFirstDestroyed = Number(await page.locator('#game').getAttribute('data-destroyed'));
   await page.locator('#change').click();
-  await page.locator('[data-car="5"]').click();
-  await page.locator('[data-arena="2"]').click();
+  await page.locator('[data-car="1"]').click();
+  await page.locator('[data-arena="1"]').click();
   await page.locator('#power').fill('100');
   await page.locator('#launch').click();
-  await page.waitForTimeout(6500);
+  await page.keyboard.down('w');await page.waitForTimeout(6500);await page.keyboard.up('w');
   const repeatedResult = await page.locator('#result').evaluate(el => el.classList.contains('show'));
   if (!repeatedResult) throw new Error('Seeded repeatability run did not reach the results state.');
   const desktopSecondScore = Number((await page.locator('#result-score').innerText()).replace(/,/g, ''));
@@ -191,7 +191,7 @@ try {
   }
   await mobilePage.close();
 
-  console.log('SMOKE TEST PASSED: desktop and mobile browsers loaded, Bridge initialized, 7 vehicles and 6 arenas rendered, selector interactions worked, and crash/destruction results displayed.');
+  console.log('SMOKE TEST PASSED: desktop/mobile browsers loaded, Bridge initialized, 7 vehicles and 8 free-roam maps rendered, BMW M4 keyboard driving and mobile throttle controls moved the car, physical collisions triggered crash results, and five-cycle mobile replay/resource checks passed.');
 } finally {
   await browser.close();
 }
