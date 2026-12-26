@@ -256,3 +256,9 @@
 ## 2026-12-26 — Crash report assertion format alignment
 
 - Updated smoke-test expected vehicle/arena report lines to include the stable IDs emitted by `copyCrashReport()` (for example, `BMW M4 COMPETITION (coupe)` and `DESERT RANGE (desert)`). Report content remains unchanged.
+
+
+## 2026-12-26 — Desktop driving smoke focus and matching key release
+
+- Run 97 timed out waiting for QA throttle state after W was sent with the launch button focused. The smoke now focuses the game canvas before sending W and emits a structured diagnostic including active element and throttle/launch state if the event is not received.
+- Made key-up filtering symmetric with key-down: slider arrow releases remain slider-only, but W/S/A/D/Space key releases always clear the game controls even if the slider is focused. This prevents a stuck throttle if focus changes while driving.
