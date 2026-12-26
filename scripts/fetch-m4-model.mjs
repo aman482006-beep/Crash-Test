@@ -23,8 +23,31 @@ try {
   // Clean checkout: fetch the pinned model below.
 }
 
-const response = await fetch(MODEL_URL, { redirect: 'follow' });
-if (!response.ok) throw new Error('BMW M4 model download failed: HTTP ' + response.status);
+let response;
+let lastDownloadFailure = 'unknown network error';
+const transientStatuses = new Set([408, 429, 500, 502, 503, 504]);
+for (let attempt = 1; attempt <= 4; attempt++) {
+  try {
+    const candidate = await fetch(MODEL_URL, { redirect: 'follow', signal: AbortSignal.timeout(30000) });
+    if (candidate.ok) {
+      response = candidate;
+      break;
+    }
+    lastDownloadFailure = 'HTTP ' + candidate.status;
+    if (!transientStatuses.has(candidate.status)) {
+      throw new Error('BMW M4 model download failed with non-retryable ' + lastDownloadFailure);
+    }
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('non-retryable')) throw error;
+    lastDownloadFailure = error instanceof Error ? error.message : String(error);
+  }
+  if (attempt < 4) {
+    const delayMs = 500 * (2 ** (attempt - 1));
+    console.warn('BMW M4 model download attempt ' + attempt + ' failed (' + lastDownloadFailure + '); retrying in ' + delayMs + 'ms.');
+    await new Promise(resolve => setTimeout(resolve, delayMs));
+  }
+}
+if (!response) throw new Error('BMW M4 model download failed after 4 attempts: ' + lastDownloadFailure);
 const model = Buffer.from(await response.arrayBuffer());
 if (model.byteLength !== EXPECTED_BYTES) throw new Error('BMW M4 model size mismatch: ' + model.byteLength);
 const actualHash = sha256(model);
