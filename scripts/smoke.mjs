@@ -78,12 +78,8 @@ try {
   if (!(await mobilePage.locator('.mobile-steer').isVisible())) throw new Error('Mobile steering controls are not visible in portrait mode.');
   if (await mobilePage.locator('.help').isVisible()) throw new Error('Desktop keyboard hints should be hidden on touch devices.');
   await mobilePage.locator('#start').click();
-  // QA telemetry is sampled every 30 animation frames; wait for the first sample
-  // instead of racing the instrumentation on a fresh mobile page.
-  await mobilePage.waitForFunction(() => {
-    const game = document.querySelector('#game');
-    return game?.dataset.physicsBodies !== undefined && game?.dataset.physicsColliders !== undefined;
-  }, { timeout: 5000 });
+  // Physics counts are published synchronously after the initial arena is built.
+  // The baseline must not depend on how quickly mobile requestAnimationFrame runs.
   const physicsBaseline = await mobilePage.locator('#game').evaluate(el => ({ bodies:Number(el.dataset.physicsBodies), colliders:Number(el.dataset.physicsColliders) }));
   if (!Number.isFinite(physicsBaseline.bodies) || !Number.isFinite(physicsBaseline.colliders)) throw new Error('Mobile QA physics counters were not exposed before launch.');
   await mobilePage.locator('#launch').click();
@@ -98,14 +94,11 @@ try {
   await mobilePage.locator('#change').click();
   if (await mobilePage.locator('#result').evaluate(el => el.classList.contains('show'))) throw new Error('Change Test did not close the result report.');
   if (!(await mobilePage.locator('.vehicle-panel').isVisible()) || !(await mobilePage.locator('.arena-panel').isVisible())) throw new Error('Change Test did not restore mobile vehicle and arena selectors.');
+  const sampleBeforeVehicleReset = Number(await mobilePage.locator('#game').getAttribute('data-qa-sample'));
   await mobilePage.locator('[data-car="1"]').click();
   if (!(await mobilePage.locator('[data-car="1"]').getAttribute('class'))?.includes('active')) throw new Error('Vehicle selection was not usable after Change Test.');
-  const resetSample = await mobilePage.locator('#game').getAttribute('data-qa-sample');
-  await mobilePage.waitForFunction(previous => {
-    const sample = document.querySelector('#game')?.dataset.qaSample;
-    return sample !== undefined && Number(sample) > Number(previous);
-  }, resetSample, { timeout: 5000 });
   const physicsAfterReset = await mobilePage.locator('#game').evaluate(el => ({ bodies:Number(el.dataset.physicsBodies), colliders:Number(el.dataset.physicsColliders), sample:Number(el.dataset.qaSample) }));
+  if (!Number.isFinite(physicsAfterReset.sample) || physicsAfterReset.sample <= sampleBeforeVehicleReset) throw new Error('Vehicle reset did not publish a fresh synchronous QA sample.');
   if (!Number.isFinite(physicsAfterReset.bodies) || !Number.isFinite(physicsAfterReset.colliders)) throw new Error('Mobile QA physics counters were not exposed after reset.');
   if (physicsAfterReset.bodies > physicsBaseline.bodies + 1 || physicsAfterReset.colliders > physicsBaseline.colliders + 1) throw new Error('Crash debris or colliders survived Change Test reset: before='+JSON.stringify(physicsBaseline)+' after='+JSON.stringify(physicsAfterReset));
   // Run a second crash in the same page to catch stale result/physics state after a reset.

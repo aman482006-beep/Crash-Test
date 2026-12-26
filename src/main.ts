@@ -235,6 +235,7 @@ function buildArena() {
  const label=new THREE.Mesh(new THREE.PlaneGeometry(5.8,1.08),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas),transparent:true,side:THREE.DoubleSide}));
  label.rotation.x=-Math.PI/2;label.position.set(0,.025,-4.5);scene.add(label);arenaMeshes.push(label);
  resetCarOnly();
+ publishQAPhysicsTelemetry();
 }
 function resetCarOnly() {
  removeCar();
@@ -485,6 +486,13 @@ function initThree() {
  const rim=new THREE.PointLight(0xff7251,55,34);rim.position.set(0,8,6);scene.add(rim);
  window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);const coarse=matchMedia('(pointer:coarse)').matches;renderer.setPixelRatio(Math.min(devicePixelRatio,coarse?1.15:1.6));});
 }
+function publishQAPhysicsTelemetry() {
+ if(!new URLSearchParams(location.search).has('qa'))return;
+ const game=$('game');
+ game.dataset.physicsBodies=String(world.bodies.len());
+ game.dataset.physicsColliders=String(world.colliders.len());
+ game.dataset.qaSample=String(Number(game.dataset.qaSample||0)+1);
+}
 let qaFrame=0;
 function frame(now:number) {
  if(platformPaused){animationFrameId=0;return;}
@@ -507,7 +515,7 @@ function frame(now:number) {
   // Rapier set sizes expose live physics allocations for QA reset-soak assertions.
   game.dataset.physicsBodies=String(world.bodies.len());
   game.dataset.physicsColliders=String(world.colliders.len());
-  game.dataset.qaSample=String(qaFrame);
+  game.dataset.qaSample=String(Number(game.dataset.qaSample||0)+1);
  }
 }
 
