@@ -55,7 +55,10 @@ try {
   if (adjustedPower !== '51') throw new Error('Focused launch-power slider did not receive ArrowRight; value=' + adjustedPower);
   await page.locator('#power').fill('100');
   await page.locator('#launch').click();
-  const startZ=Number(await page.locator('#game').getAttribute('data-car-z'));await page.keyboard.down('w');await page.waitForTimeout(6500);await page.keyboard.up('w');
+  await page.locator('#launch').focus();
+  const startZ=Number(await page.locator('#game').getAttribute('data-car-z'));await page.keyboard.down('w');
+  await page.waitForFunction(()=>document.querySelector('#game')?.dataset.throttle==='1',{timeout:5000});
+  await page.waitForTimeout(6500);await page.keyboard.up('w');
   const endZ=Number(await page.locator('#game').getAttribute('data-car-z'));if(!(endZ<startZ-1))throw new Error('Throttle failed to move the BMW forward before impact. start='+startZ+' end='+endZ);
 
   const resultVisible = await page.locator('#result').evaluate(el => el.classList.contains('show'));
@@ -164,7 +167,7 @@ try {
   if (!Number.isFinite(physicsAfterReset.bodies) || !Number.isFinite(physicsAfterReset.colliders)) throw new Error('Mobile QA physics counters were not exposed after reset.');
   if (physicsAfterReset.bodies > physicsBaseline.bodies + 1 || physicsAfterReset.colliders > physicsBaseline.colliders + 1) throw new Error('Crash debris or colliders survived Change Test reset: before='+JSON.stringify(physicsBaseline)+' after='+JSON.stringify(physicsAfterReset));
   // Run a second crash in the same page to catch stale result/physics state after a reset.
-  await mobilePage.locator('#launch').click();await mobilePage.locator('#throttle-control').dispatchEvent('pointerdown');await mobilePage.waitForTimeout(6500);await mobilePage.locator('#throttle-control').dispatchEvent('pointerup');
+  await mobilePage.locator('#launch').click();await mobilePage.locator('#throttle-control').dispatchEvent('pointerdown');await mobilePage.waitForFunction(()=>document.querySelector('#game')?.dataset.throttle==='1',{timeout:5000});await mobilePage.waitForTimeout(6500);await mobilePage.locator('#throttle-control').dispatchEvent('pointerup');
   const replayResult = await mobilePage.locator('#result').evaluate(el => el.classList.contains('show'));
   const replayCopy = await mobilePage.locator('#result-copy').innerText();
   if (!replayResult) throw new Error('Second mobile crash did not reach the results state after Change Test.');

@@ -245,3 +245,9 @@
 - Browser smoke measurements in software-WebGL Chromium showed frame callbacks at roughly 3–4 FPS. The old 50 ms dt cap plus five-step cap discarded most elapsed wall time, making held throttle advance less than a metre during a multi-second drive test.
 - Increased the bounded per-frame dt cap to 250 ms and the fixed Rapier substep budget to 16 (at 60 Hz). This lets a low-FPS render frame catch up with elapsed simulation time without changing engine force or making the car artificially faster. Hidden-tab handling still pauses/resets the frame clock.
 - Re-run the driving/collision browser tests to validate movement and collision under the software renderer. A 250 ms render interval can still feel visually choppy on a slow device; the physics should remain time-consistent.
+
+
+## 2026-12-26 — Keyboard driving must work with the power slider focused
+
+- The old keyboard guard ignored every key when an input had focus, which also blocked W/S/A/D if the launch-power slider retained focus. Changed the guard to ignore only arrow keys while the slider is focused; W/S and other driving keys remain active.
+- Published QA throttle/brake/handbrake state to the game root dataset and tightened desktop/mobile smoke tests to assert the gas input is received before checking movement. This distinguishes a control-routing failure from a physics/performance failure.
