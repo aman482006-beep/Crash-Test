@@ -267,3 +267,12 @@
 ## 2026-12-26 — Repair smoke diagnostic JavaScript syntax
 
 - Run 98 failed before Playwright launched because diagnostic code used TypeScript `as HTMLElement` casts in the plain JavaScript `.mjs` smoke file. Replaced the casts with standard DOM property access; no game code or assertions were changed.
+
+
+## 2026-12-26 20:04 IST — fix numeric throttle telemetry assertion
+
+- **Problem found:** GitHub Actions run [51960792873](https://github.com/aman482006-beep/Crash-Test/actions/runs/51960792873) passed TypeScript and the Vite production build but failed in the desktop Playwright smoke test before reaching mobile coverage. The diagnostic reported `data-throttle="1.0"` while the test waited for the exact string `"1"`. The game had received throttle input; the assertion incorrectly compared a numeric telemetry value as a string.
+- **Change made:** Changed only the smoke assertion to convert the dataset value with `Number(...)` before comparing to 1. This preserves the behavior assertion and does not weaken the expected throttle value. No gameplay code changed.
+- **Test evidence:** Run 51960792873 logs show Node 24, dependency install, TypeScript/Vite production build and Chromium installation succeeded; browser smoke failed at the exact-string throttle wait. A fresh workflow is triggered by this correction; desktop/mobile rerun and screenshot/artifact evidence are pending.
+- **Unresolved risks:** The corrected smoke assertion has not yet been executed. The existing browser suite uses headless Chromium/software WebGL and a mocked Playgama Bridge. It does not establish physical-device performance, real phone input feel, soft-body deformation or platform approval. The latest Vercel preview currently serves commit `7f883065c4971c1b9fa337198e325e29bfba20e9`; do not move the stable alias until the corrected CI passes.
+- **Next highest-priority candidate:** After the driving smoke passes, inspect the BMW M4 collision/replay presentation and verify the front/rear impact camera sequence and visual front-end compression against the current model; keep any deformation explicitly labelled as a visual approximation unless a solver is implemented.
