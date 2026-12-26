@@ -202,3 +202,11 @@
 - Added a build-time downloader pinned to an upstream commit and verifying the model's SHA-256 and byte length before Vite packages it under dist/models. Added CC BY 4.0 attribution in public/models/ATTRIBUTION.md and THIRD_PARTY_NOTICES.txt.
 - Added desktop smoke assertions that the M4 model loads and the packaged GLB is served; updated the mobile replay test to explicitly select City Hatch to preserve its existing report expectation.
 - TypeScript/production build and clean-checkout model fetch were verified in a Vercel sandbox. Browser scene alignment and CI results remain pending for this commit. The game still uses simplified rigid-body colliders and does not yet deform the body mesh on impact.
+
+
+## 2026-12-26 — M4 paint and framing correction
+
+- Live deployed screenshot revealed white body panels and insufficient vehicle prominence despite the GLB loading successfully.
+- Inspected the GLB material table: the exterior shell uses `Mesheszx1Mtl`; the first pass targeted only `Meshesbody151Mtl`, which did not recolour the visible shell.
+- Apply metallic blue paint to both exterior material slots, explicitly hide the livery mesh, publish QA state for the paint/livery result, and assert these in the desktop smoke test.
+- Tighten the follow camera and reduce FOV for a larger, clearer vehicle view while retaining the test environment. CI pending for this corrective commit.

@@ -208,6 +208,8 @@ if(def.kind==='sport') {
   const center=fittedBounds.getCenter(new THREE.Vector3());
   m4.position.set(-center.x,-.52-fittedBounds.min.y,-center.z);
   m4.updateMatrixWorld(true);
+  let bodyPaintMaterials=0;
+  let hiddenLiveryMeshes=0;
   m4.traverse(object=>{
    if(!(object instanceof THREE.Mesh))return;
    object.userData.runtimeM4Asset=true;
@@ -215,15 +217,19 @@ if(def.kind==='sport') {
    const materials=Array.isArray(object.material)?object.material.map(material=>material.clone()):object.material.clone();
    object.material=materials;
    const materialList=Array.isArray(materials)?materials:[materials];
-   if(object.name==='Object_28'||materialList.some(material=>material.name.toLowerCase().includes('livery'))) object.visible=false;
+   const hasLivery=object.name.toLowerCase().includes('livery')||materialList.some(material=>material.name.toLowerCase().includes('livery'));
+   if(object.name==='Object_28'||hasLivery) {object.visible=false;hiddenLiveryMeshes++;}
    for(const material of materialList) {
     if(material instanceof THREE.MeshStandardMaterial) {
-     if(material.name==='Meshesbody151Mtl') {
+     const materialName=material.name.toLowerCase();
+     // These two material slots cover the G82's exterior shell and lower body panels.
+     if(materialName==='meseszx1mtl'||materialName==='meshesbody151mtl') {
       material.color.setHex(def.color);
-      material.metalness=.76;
-      material.roughness=.2;
+      material.metalness=.78;
+      material.roughness=.21;
+      bodyPaintMaterials++;
      }
-     if(material.name.toLowerCase().includes('m8rim')) {
+     if(materialName.includes('m8rim')) {
       material.color.setHex(0x171c23);
       material.metalness=.86;
       material.roughness=.23;
@@ -233,6 +239,8 @@ if(def.kind==='sport') {
    object.castShadow=true;
    object.receiveShadow=true;
   });
+  game.dataset.carPaintMaterials=String(bodyPaintMaterials);
+  game.dataset.carLiveryHidden=String(hiddenLiveryMeshes>0);
   root.add(m4);
   fallback.visible=false;
   game.dataset.carModelStatus='loaded';
@@ -663,10 +671,10 @@ function frame(now:number) {
  updatePhysics(dt);
  const p=carModel.root.position;
  const speedNow=carBody?Math.hypot(carBody.linvel().x,carBody.linvel().y,carBody.linvel().z):0;
- const desired=new THREE.Vector3(p.x+12.5+steering*.65,p.y+8.5,p.z+15.5+Math.min(2,speedNow*.045));
+ const desired=new THREE.Vector3(p.x+10.5+steering*.55,p.y+7.3,p.z+12.5+Math.min(1.6,speedNow*.04));
  camera.position.lerp(desired,1-Math.pow(.001,dt));
- const targetFov=47+Math.min(7,speedNow*.22);camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,3.5,dt);camera.updateProjectionMatrix();
- camera.lookAt(p.x*.25,1.0,p.z-4.2);
+ const targetFov=44+Math.min(6,speedNow*.2);camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,3.5,dt);camera.updateProjectionMatrix();
+ camera.lookAt(p.x*.25,.95,p.z-3.7);
  if(shake>0){camera.position.x+=(Math.random()-.5)*shake*.3;camera.position.y+=(Math.random()-.5)*shake*.23;}
  if(impactFlash>0)renderer.toneMappingExposure=1.1+impactFlash*.3;else renderer.toneMappingExposure=1.1;
  renderer.render(scene,camera);
