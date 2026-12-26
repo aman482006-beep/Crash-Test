@@ -63,7 +63,8 @@ try {
   const endZ=Number(await page.locator('#game').getAttribute('data-car-z'));if(!(endZ<startZ-1))throw new Error('Throttle failed to move the BMW forward before impact. start='+startZ+' end='+endZ);
 
   const resultVisible = await page.locator('#result').evaluate(el => el.classList.contains('show'));
-  await page.screenshot({ path: 'smoke-test.png', fullPage: false });
+  // SwiftShader can stall WebGL compositing while the live render loop is active; keep the gameplay assertions intact and give screenshot capture a bounded, longer window.
+  await page.screenshot({ path: 'smoke-test.png', fullPage: false, animations: 'disabled', caret: 'hide', timeout: 60000 });
   const resultCopy = await page.locator('#result-copy').innerText();
   if (resultVisible && /^0 objects moved/.test(resultCopy)) {
     const debug = await page.locator('#game').evaluate(el => ({ z: el.dataset.carZ, speed: el.dataset.carSpeed, approach: el.dataset.lastApproach, kickCount: el.dataset.targetKickCount, destroyed: el.dataset.destroyed }));
