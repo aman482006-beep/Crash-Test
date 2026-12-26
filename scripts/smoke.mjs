@@ -98,6 +98,7 @@ try {
     hasTouch: true,
     userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
   });
+  await mobilePage.context().grantPermissions(['clipboard-read','clipboard-write']);
   const mobileErrors = [];
   mobilePage.on('pageerror', error => mobileErrors.push(error.message));
   mobilePage.on('console', message => { if(message.type()==='error')mobileErrors.push('console: '+message.text()); });
@@ -119,6 +120,14 @@ try {
   await mobilePage.waitForTimeout(6250);
   const mobileResult = await mobilePage.locator('#result').evaluate(el => el.classList.contains('show'));
   if (!mobileResult) throw new Error('Mobile crash test did not reach the results state.');
+
+  // Verify that a touch user can copy a structured playtest report from the mobile result screen.
+  await mobilePage.locator('#copy-report').click();
+  const mobileReport = await mobilePage.evaluate(() => navigator.clipboard.readText());
+  for (const expected of ['CRASH TEST LAB — PLAYTEST REPORT','Vehicle: CITY HATCH','Arena: CRASH LAB','Launch power: 85%','Device: '+mobileDevice,'Viewport: 390x844','QA seed: 424242']) {
+    if (!mobileReport.includes(expected)) throw new Error('Mobile crash report is missing "'+expected+'": '+mobileReport);
+  }
+  if (!(await mobilePage.locator('#copy-report-status').innerText()).includes('COPIED')) throw new Error('Mobile copy report action did not show its success status.');
   const impactPhysics = await mobilePage.locator('#game').evaluate(el => ({
     bodies:Number(el.dataset.impactPhysicsBodies),
     colliders:Number(el.dataset.impactPhysicsColliders),
