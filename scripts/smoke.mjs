@@ -110,10 +110,16 @@ try {
   if (/^0 objects moved/.test(replayCopy)) throw new Error('Second mobile crash reported no moved objects: ' + replayCopy);
   if (mobileErrors.length) throw new Error('Mobile browser runtime errors after replay: ' + mobileErrors.join(' | '));
   // Continue the soak for three more cycles: five consecutive crashes in one page.
+  // Every selector-driven reset must return Rapier allocations to the original baseline.
   for (let cycle = 3; cycle <= 5; cycle++) {
+    const sampleBeforeCycleReset = Number(await mobilePage.locator('#game').getAttribute('data-qa-sample'));
     await mobilePage.locator('#change').click();
     if (!(await mobilePage.locator('.vehicle-panel').isVisible()) || !(await mobilePage.locator('.arena-panel').isVisible())) throw new Error('Selectors were not restored before replay cycle ' + cycle);
     await mobilePage.locator('[data-car="' + (cycle % 7) + '"]').click();
+    const cycleBaseline = await mobilePage.locator('#game').evaluate(el => ({ bodies:Number(el.dataset.physicsBodies), colliders:Number(el.dataset.physicsColliders), sample:Number(el.dataset.qaSample) }));
+    if (!Number.isFinite(cycleBaseline.sample) || cycleBaseline.sample <= sampleBeforeCycleReset) throw new Error('Replay cycle ' + cycle + ' did not publish a fresh physics QA sample.');
+    if (!Number.isFinite(cycleBaseline.bodies) || !Number.isFinite(cycleBaseline.colliders)) throw new Error('Replay cycle ' + cycle + ' did not expose Rapier resource counts.');
+    if (cycleBaseline.bodies > physicsBaseline.bodies + 1 || cycleBaseline.colliders > physicsBaseline.colliders + 1) throw new Error('Rapier resources grew after replay reset ' + cycle + ': baseline='+JSON.stringify(physicsBaseline)+' current='+JSON.stringify(cycleBaseline));
     await mobilePage.locator('#launch').click();
     await mobilePage.waitForTimeout(6500);
     const cycleResult = await mobilePage.locator('#result').evaluate(el => el.classList.contains('show'));

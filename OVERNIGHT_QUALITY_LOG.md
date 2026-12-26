@@ -86,3 +86,20 @@
 - **Test evidence:** The failing run's TypeScript/Vite production build passed; its browser smoke failed at the five-second wait for initial mobile physics telemetry. No new-run result is claimed yet; this commit must pass the full CI workflow before the fix is considered verified.
 - **Unresolved risks:** Renderer texture/geometry snapshots still require rendered frames. These tests use headless Chromium, software WebGL, and mocked Playgama Bridge; they are not physical-device profiling, human playtesting, or platform approval.
 - **Next highest-priority candidate:** Once the synchronous telemetry test passes, inspect the five-cycle mobile replay resource counts after every reset and then test impact-score variance across repeated runs with fixed vehicle/arena/power inputs.
+
+ 
+## 2026-12-26 14:01 IST — Synchronous physics telemetry fix verified
+
+- **Problem found:** The initial mobile physics telemetry wait was tied to render-frame sampling and could time out even though the simulation itself was healthy.
+- **Change made:** Committed synchronous QA-only Rapier allocation snapshots after arena/car rebuilds and updated the smoke test to assert a fresh sample directly after reset.
+- **Test evidence:** GitHub Actions run [51921927105](https://github.com/aman482006-beep/Crash-Test/actions/runs/51921927105) passed TypeScript and production Vite build, Chromium installation, desktop gameplay smoke, portrait-mobile smoke including five consecutive crash cycles, screenshot upload, package-size check, and Playables ZIP packaging. The Playables artifact was ID 17901419398 (1,724,130 bytes); its inner upload ZIP passed local archive verification and is 1,042,070 bytes (3,080,371 bytes uncompressed).
+- **Unresolved risks:** Browser evidence is headless Chromium with software WebGL and mocked Playgama Bridge; no physical-device profiling, human playtesting, or Playgama approval has been performed.
+- **Next highest-priority candidate:** The five-cycle soak only checked Rapier body/collider counts after its first reset. Extend it to assert that each subsequent mobile reset returns those counts to the original baseline before the next launch.
+
+## 2026-12-26 14:02 IST — Assert physics-resource stability through all mobile replay resets
+
+- **Problem found:** The five-cycle test proved repeated crashes could reach results, but after the first reset it did not check whether later resets retained stale Rapier rigid bodies or colliders.
+- **Change made:** Add per-cycle checks that each selector-driven reset publishes fresh QA telemetry and returns body/collider counts to the initial pre-launch baseline before the next crash.
+- **Test evidence:** Awaiting CI on this commit. The previous code state passed run [51921927105](https://github.com/aman482006-beep/Crash-Test/actions/runs/51921927105); the new per-reset assertions are not considered verified until the new workflow run passes.
+- **Unresolved risks:** These counters cover Rapier allocations, not JavaScript heap usage or GPU resource counts across each mobile crash cycle. Renderer memory telemetry is sampled separately during arena rebuild soak tests.
+- **Next highest-priority candidate:** If resource counts remain stable across the full five-cycle sequence, test whether repeated launches with identical car/arena/power inputs produce explainable score ranges and whether scoring is overly sensitive to random torque.
