@@ -251,3 +251,8 @@
 
 - The old keyboard guard ignored every key when an input had focus, which also blocked W/S/A/D if the launch-power slider retained focus. Changed the guard to ignore only arrow keys while the slider is focused; W/S and other driving keys remain active.
 - Published QA throttle/brake/handbrake state to the game root dataset and tightened desktop/mobile smoke tests to assert the gas input is received before checking movement. This distinguishes a control-routing failure from a physics/performance failure.
+
+
+## 2026-12-26 — Crash report assertion format alignment
+
+- Updated smoke-test expected vehicle/arena report lines to include the stable IDs emitted by `copyCrashReport()` (for example, `BMW M4 COMPETITION (coupe)` and `DESERT RANGE (desert)`). Report content remains unchanged.

@@ -77,7 +77,7 @@ try {
   // The result screen should provide a structured report that can be pasted into feedback.
   await page.locator('#copy-report').click();
   const copiedReport = await page.evaluate(() => navigator.clipboard.readText());
-  for (const expected of ['CRASH TEST LAB — PLAYTEST REPORT','Vehicle: BMW M4 COMPETITION','Arena: DESERT RANGE','Launch power: 100%','Impact score:','Objects displaced:','Page: http://127.0.0.1:4173/']) {
+  for (const expected of ['CRASH TEST LAB — PLAYTEST REPORT','Vehicle: BMW M4 COMPETITION (coupe)','Arena: DESERT RANGE (desert)','Launch power: 100%','Impact score:','Objects displaced:','Page: http://127.0.0.1:4173/']) {
     if (!copiedReport.includes(expected)) throw new Error('Copied crash report is missing "'+expected+'": '+copiedReport);
   }
   if (!(await page.locator('#copy-report-status').innerText()).includes('COPIED')) throw new Error('Copy report action did not show its success status.');
@@ -142,7 +142,7 @@ try {
     mobilePage.evaluate(() => navigator.clipboard.readText()),
     new Promise((_, reject) => setTimeout(() => reject(new Error('Mobile clipboard read timed out after 4 seconds.')), 4000))
   ]);
-  for (const expected of ['CRASH TEST LAB — PLAYTEST REPORT','Vehicle: CITY HATCH','Arena: INDUSTRIAL TEST LAB','Launch power: 100%','Device: '+mobileDevice,'Viewport: 390x844','QA seed: 424242']) {
+  for (const expected of ['CRASH TEST LAB — PLAYTEST REPORT','Vehicle: CITY HATCH (hatch)','Arena: INDUSTRIAL TEST LAB (industrial)','Launch power: 100%','Device: '+mobileDevice,'Viewport: 390x844','QA seed: 424242']) {
     if (!mobileReport.includes(expected)) throw new Error('Mobile crash report is missing "'+expected+'": '+mobileReport);
   }
   const impactPhysics = await mobilePage.locator('#game').evaluate(el => ({
