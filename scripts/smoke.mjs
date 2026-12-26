@@ -9,7 +9,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1365, height: 860 } });
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if(message.type()==='error')errors.push('console: '+message.text()); });
-  await page.goto('http://127.0.0.1:4173/?platform_id=mock&qa=1', { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page.goto('http://127.0.0.1:4173/?platform_id=mock&qa=1&qaSeed=424242', { waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForSelector('#game[data-ready="true"]', { timeout: 30000 });
 
   const carCount = await page.locator('[data-car]').count();
@@ -60,6 +60,29 @@ try {
   }
   if (errors.length) throw new Error('Desktop browser runtime errors: ' + errors.join(' | '));
 
+  // Identical car/arena/power inputs with the same QA seed should produce a comparable score.
+  const desktopFirstScore = Number((await page.locator('#result-score').innerText()).replace(/,/g, ''));
+  const desktopFirstDestroyed = Number(await page.locator('#game').getAttribute('data-destroyed'));
+  await page.locator('#change').click();
+  await page.locator('#start').click();
+  await page.locator('[data-car="5"]').click();
+  await page.locator('[data-arena="2"]').click();
+  await page.locator('#power').fill('100');
+  await page.locator('#launch').click();
+  await page.waitForTimeout(6500);
+  const repeatedResult = await page.locator('#result').evaluate(el => el.classList.contains('show'));
+  if (!repeatedResult) throw new Error('Seeded repeatability run did not reach the results state.');
+  const desktopSecondScore = Number((await page.locator('#result-score').innerText()).replace(/,/g, ''));
+  const desktopSecondDestroyed = Number(await page.locator('#game').getAttribute('data-destroyed'));
+  const scoreSpread = Math.abs(desktopFirstScore - desktopSecondScore) / Math.max(desktopFirstScore, desktopSecondScore, 1);
+  if (!Number.isFinite(desktopFirstScore) || !Number.isFinite(desktopSecondScore) || scoreSpread > 0.08) {
+    throw new Error('Identical seeded crash inputs produced an excessive score spread: '+JSON.stringify({desktopFirstScore,desktopSecondScore,scoreSpread,desktopFirstDestroyed,desktopSecondDestroyed}));
+  }
+  if (Math.abs(desktopFirstDestroyed - desktopSecondDestroyed) > 2) {
+    throw new Error('Identical seeded crash inputs produced inconsistent destruction counts: '+JSON.stringify({desktopFirstDestroyed,desktopSecondDestroyed}));
+  }
+  if (errors.length) throw new Error('Desktop browser runtime errors after repeatability run: ' + errors.join(' | '));
+
   const mobilePage = await browser.newPage({
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 2,
@@ -70,7 +93,7 @@ try {
   const mobileErrors = [];
   mobilePage.on('pageerror', error => mobileErrors.push(error.message));
   mobilePage.on('console', message => { if(message.type()==='error')mobileErrors.push('console: '+message.text()); });
-  await mobilePage.goto('http://127.0.0.1:4173/?platform_id=mock&qa=1', { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await mobilePage.goto('http://127.0.0.1:4173/?platform_id=mock&qa=1&qaSeed=424242', { waitUntil: 'domcontentloaded', timeout: 30000 });
   await mobilePage.waitForSelector('#game[data-ready="true"]', { timeout: 30000 });
   await mobilePage.locator('.pg-loader-overlay').waitFor({ state: 'hidden', timeout: 15000 });
   const mobileDevice = await mobilePage.locator('#game').getAttribute('data-device');

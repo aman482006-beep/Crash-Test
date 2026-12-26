@@ -62,6 +62,23 @@ let fixedAccumulator = 0, lastTime = 0, shake = 0, launchStartedAt = 0, resultDu
 const materialCache = new Map<string,THREE.MeshStandardMaterial>();
 const clock = new THREE.Clock();
 
+// Deterministic impact impulses are available only to QA runs that supply qaSeed.
+// Presentation effects continue to use Math.random so the release game stays varied.
+let impactRandomState:number|null=null;
+function resetImpactRandomForRun() {
+ const params=new URLSearchParams(location.search);
+ const rawSeed=params.has('qa')?params.get('qaSeed'):null;
+ if(rawSeed===null) { impactRandomState=null; return; }
+ const seed=Number(rawSeed);
+ impactRandomState=Number.isFinite(seed)?(Math.trunc(seed)>>>0):null;
+ if(impactRandomState===0)impactRandomState=1;
+}
+function impactRandom() {
+ if(impactRandomState===null)return Math.random();
+ impactRandomState=(Math.imul(1664525,impactRandomState)+1013904223)>>>0;
+ return impactRandomState/0x100000000;
+}
+
 function mat(color:number, rough=.7, metal=.08) {
  const key = color+'|'+rough+'|'+metal;
  let m = materialCache.get(key);
@@ -244,6 +261,8 @@ function buildArena() {
  publishQAPhysicsTelemetry();
 }
 function resetCarOnly() {
+ // A rebuild starts a new deterministic physics step sequence; don't carry a fractional prior frame forward.
+ fixedAccumulator=0;steering=0;
  removeCar();
  const d=cars[selectedCar];
  carBody=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0,.52,7).setLinearDamping(.045).setAngularDamping(.3).enabledRotations(true,true,true));
@@ -302,9 +321,10 @@ function toast(message:string) {
 }
 function launch() {
  if(launched||resultShown)return;
+ resetImpactRandomForRun();
  launched=true;elapsed=0;launchStartedAt=performance.now();$('game').classList.add('is-driving');sendPlatformMessage('level_started');const d=cars[selectedCar],power=launchPower/100;
  carBody.applyImpulse({x:0,y:0,z:-(d.mass*(5.2+power*8.5)*d.power)},true);
- carBody.applyTorqueImpulse({x:(Math.random()-.5)*d.mass*.0012,y:0,z:(Math.random()-.5)*d.mass*.0012},true);
+ carBody.applyTorqueImpulse({x:(impactRandom()-.5)*d.mass*.0012,y:0,z:(impactRandom()-.5)*d.mass*.0012},true);
  playTone(150,.18,'sawtooth',.06);toast('TEST INITIATED · '+d.name+' · '+launchPower+'% POWER');
 }
 function detachParts(speed:number) {
@@ -317,7 +337,7 @@ function detachParts(speed:number) {
   const loose=new THREE.Mesh(geometry,material);loose.position.copy(worldPos);loose.quaternion.copy(carModel.root.quaternion);loose.castShadow=true;scene.add(loose);
   const rb=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(worldPos.x,worldPos.y,worldPos.z).setLinearDamping(.08).setAngularDamping(.12));
   world.createCollider(RAPIER.ColliderDesc.cuboid(.42,.12,.42).setDensity(.8).setRestitution(.32),rb);
-  rb.applyImpulse({x:(Math.random()-.5)*speed*2,y:Math.max(2,speed*.25),z:-speed*.45},true);
+  rb.applyImpulse({x:(impactRandom()-.5)*speed*2,y:Math.max(2,speed*.25),z:-speed*.45},true);
   debris.push({body:rb,mesh:loose,life:8});part.mesh.visible=false;
  }
 }
@@ -350,7 +370,7 @@ function kickTargetWall(speed:number) {
    z:(-safeSpeed*4.2 + velocity.z*.12)*falloff
   };
   target.body.applyImpulse(impulse,true);
-  target.body.applyTorqueImpulse({x:(Math.random()-.5)*safeSpeed*.28,y:(Math.random()-.5)*safeSpeed*.18,z:(Math.random()-.5)*safeSpeed*.28},true);
+  target.body.applyTorqueImpulse({x:(impactRandom()-.5)*safeSpeed*.28,y:(impactRandom()-.5)*safeSpeed*.18,z:(impactRandom()-.5)*safeSpeed*.28},true);
   touched++;
  }
  $('game').dataset.targetKickCount=String(touched);
