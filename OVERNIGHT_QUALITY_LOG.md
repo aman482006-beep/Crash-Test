@@ -262,3 +262,8 @@
 
 - Run 97 timed out waiting for QA throttle state after W was sent with the launch button focused. The smoke now focuses the game canvas before sending W and emits a structured diagnostic including active element and throttle/launch state if the event is not received.
 - Made key-up filtering symmetric with key-down: slider arrow releases remain slider-only, but W/S/A/D/Space key releases always clear the game controls even if the slider is focused. This prevents a stuck throttle if focus changes while driving.
+
+
+## 2026-12-26 — Repair smoke diagnostic JavaScript syntax
+
+- Run 98 failed before Playwright launched because diagnostic code used TypeScript `as HTMLElement` casts in the plain JavaScript `.mjs` smoke file. Replaced the casts with standard DOM property access; no game code or assertions were changed.
