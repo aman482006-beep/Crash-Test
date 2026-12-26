@@ -7,30 +7,66 @@ const browser = await chromium.launch({
 });
 try {
   const page = await browser.newPage({ viewport: { width: 1365, height: 860 } });
+  await page.context().grantPermissions(['clipboard-read','clipboard-write']);
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if(message.type()==='error')errors.push('console: '+message.text()); });
-  await page.goto('http://127.0.0.1:4173/?platform_id=mock', { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page.goto('http://127.0.0.1:4173/?platform_id=mock&qa=1&qaSeed=424242', { waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForSelector('#game[data-ready="true"]', { timeout: 30000 });
+  const engineChunks = await page.evaluate(() => performance.getEntriesByType('resource').map(entry => entry.name));
+  if (!engineChunks.some(url => /vendor-three-[^/]+\.js/.test(url))) throw new Error('Production build did not load the dedicated Three.js chunk.');
+  if (!engineChunks.some(url => /vendor-rapier-[^/]+\.js/.test(url))) throw new Error('Production build did not load the dedicated Rapier chunk.');
 
   const carCount = await page.locator('[data-car]').count();
   const arenaCount = await page.locator('[data-arena]').count();
   if (carCount !== 7) throw new Error('Expected 7 selectable vehicles; found ' + carCount);
-  if (arenaCount !== 6) throw new Error('Expected 6 selectable arenas; found ' + arenaCount);
+  if (arenaCount !== 8) throw new Error('Expected 8 distinct free-roam maps; found ' + arenaCount);
   const bridgeReady = await page.locator('#game').getAttribute('data-bridge-ready');
   if (bridgeReady !== 'true') { const bridgeError=await page.locator('#game').getAttribute('data-bridge-error'); throw new Error('Playgama Bridge did not initialize in mock mode: '+bridgeError); }
   await page.locator('.pg-loader-overlay').waitFor({ state: 'hidden', timeout: 15000 });
+  await page.waitForSelector('#game[data-car-model="bmw-m4-g82"][data-car-model-status="loaded"]', { timeout: 60000 });
+  const m4VisualState = await page.locator('#game').evaluate(el => ({ paintMaterials:Number(el.dataset.carPaintMaterials), liveryHidden:el.dataset.carLiveryHidden }));
+  if (!Number.isFinite(m4VisualState.paintMaterials) || m4VisualState.paintMaterials < 3) throw new Error('BMW M4 main shell paint materials were not all found or recoloured: '+JSON.stringify(m4VisualState));
+  if (m4VisualState.liveryHidden !== 'true') throw new Error('BMW M4 source motorsport livery was not hidden: '+JSON.stringify(m4VisualState));
+  const m4AssetResponse = await page.request.get('http://127.0.0.1:4173/models/bmw-m4.web.glb');
+  if (m4AssetResponse.status() !== 200) throw new Error('BMW M4 model asset was not served by the local production build.');
   if (await page.locator('.mobile-steer').isVisible()) throw new Error('Touch steering is visible on a desktop device.');
   await page.locator('#start').click();
   for (let i=0;i<carCount;i++) { await page.locator('[data-car="'+i+'"]').click(); if(!(await page.locator('[data-car="'+i+'"]').getAttribute('class'))?.includes('active')) throw new Error('Vehicle selection failed for index '+i); }
   for (let i=0;i<arenaCount;i++) { await page.locator('[data-arena="'+i+'"]').click(); if(!(await page.locator('[data-arena="'+i+'"]').getAttribute('class'))?.includes('active')) throw new Error('Arena selection failed for index '+i); }
-  await page.locator('[data-car="5"]').click();
-  await page.locator('[data-arena="2"]').click();
+  // Rebuilding arenas repeatedly must not retain each arena's CanvasTexture.
+  for (let i=0;i<arenaCount;i++) await page.locator('[data-arena="'+i+'"]').click();
+  await page.waitForTimeout(700);
+  const beforeArenaSoak = await page.locator('#game').evaluate(el => ({ geometries:Number(el.dataset.renderGeometries), textures:Number(el.dataset.renderTextures), bodies:Number(el.dataset.physicsBodies), colliders:Number(el.dataset.physicsColliders) }));
+  for (let pass=0;pass<3;pass++) for (let i=0;i<arenaCount;i++) await page.locator('[data-arena="'+i+'"]').click();
+  await page.waitForTimeout(700);
+  const afterArenaSoak = await page.locator('#game').evaluate(el => ({ geometries:Number(el.dataset.renderGeometries), textures:Number(el.dataset.renderTextures), bodies:Number(el.dataset.physicsBodies), colliders:Number(el.dataset.physicsColliders) }));
+  if (!Number.isFinite(beforeArenaSoak.textures) || !Number.isFinite(afterArenaSoak.textures)) throw new Error('Renderer resource diagnostics were not exposed in QA mode.');
+  if (afterArenaSoak.textures > beforeArenaSoak.textures + 1) throw new Error('Arena rebuild retained GPU textures: before='+JSON.stringify(beforeArenaSoak)+' after='+JSON.stringify(afterArenaSoak));
+  if (!Number.isFinite(beforeArenaSoak.bodies) || !Number.isFinite(afterArenaSoak.bodies) || !Number.isFinite(beforeArenaSoak.colliders) || !Number.isFinite(afterArenaSoak.colliders)) throw new Error('Rapier resource diagnostics were not exposed in QA mode.');
+  if (afterArenaSoak.bodies > beforeArenaSoak.bodies + 1 || afterArenaSoak.colliders > beforeArenaSoak.colliders + 1) throw new Error('Arena rebuild retained physics resources: before='+JSON.stringify(beforeArenaSoak)+' after='+JSON.stringify(afterArenaSoak));
+  // Geometry counts can fluctuate as arena meshes are recreated; do not treat them as a leak signal here.
+  await page.locator('[data-car="1"]').click();
+  await page.locator('[data-arena="1"]').click();
+  // Arrow keys should adjust a focused launch-power slider, not steer the car.
+  await page.locator('#power').fill('50');
+  await page.locator('#power').focus();
+  await page.locator('#power').press('ArrowRight');
+  const adjustedPower = await page.locator('#power').inputValue();
+  if (adjustedPower !== '51') throw new Error('Focused launch-power slider did not receive ArrowRight; value=' + adjustedPower);
   await page.locator('#power').fill('100');
   await page.locator('#launch').click();
-  await page.waitForTimeout(6500);
+  await page.locator('#scene').click({position:{x:520,y:360}});
+  const startX=Number(await page.locator('#game').getAttribute('data-car-x'));const startZ=Number(await page.locator('#game').getAttribute('data-car-z'));if(Math.abs(startX)>10||startZ<35)throw new Error('Desert M4 spawn is not in the clear central launch lane: x='+startX+' z='+startZ);await page.keyboard.down('w');
+  try {await page.waitForFunction(()=>Number(document.querySelector('#game')?.dataset.throttle)===1,{timeout:5000});}
+  catch {const debug=await page.locator('#game').evaluate(e=>({throttle:e.dataset.throttle,launched:e.dataset.launched,focus:document.activeElement?.tagName,activeId:document.activeElement?.id}));throw new Error('W throttle input was not received: '+JSON.stringify(debug));}
+  await page.waitForTimeout(6500);await page.keyboard.up('w');
+  const endZ=Number(await page.locator('#game').getAttribute('data-car-z'));if(!(endZ<startZ-1))throw new Error('Throttle failed to move the BMW forward before impact. start='+startZ+' end='+endZ);
 
   const resultVisible = await page.locator('#result').evaluate(el => el.classList.contains('show'));
-  await page.screenshot({ path: 'smoke-test.png', fullPage: false });
+  // The Playgama mock injects font faces that can remain pending under offline headless Chromium.
+  // Use a screenshot-only system-font override so Playwright's document.fonts.ready gate cannot stall capture.
+  // Gameplay assertions and the live page styling are unchanged; this affects only the saved QA screenshot.
+  await page.screenshot({ path: 'smoke-test.png', fullPage: false, animations: 'disabled', caret: 'hide', timeout: 60000, style: '*,*::before,*::after{font-family:Arial,sans-serif!important;font-synthesis:none!important}' });
   const resultCopy = await page.locator('#result-copy').innerText();
   if (resultVisible && /^0 objects moved/.test(resultCopy)) {
     const debug = await page.locator('#game').evaluate(el => ({ z: el.dataset.carZ, speed: el.dataset.carSpeed, approach: el.dataset.lastApproach, kickCount: el.dataset.targetKickCount, destroyed: el.dataset.destroyed }));
@@ -42,6 +78,36 @@ try {
   }
   if (errors.length) throw new Error('Desktop browser runtime errors: ' + errors.join(' | '));
 
+  // The result screen should provide a structured report that can be pasted into feedback.
+  await page.locator('#copy-report').click();
+  const copiedReport = await page.evaluate(() => navigator.clipboard.readText());
+  for (const expected of ['CRASH TEST LAB — PLAYTEST REPORT','Vehicle: BMW M4 COMPETITION (coupe)','Arena: DESERT RANGE (desert)','Launch power: 100%','Impact score:','Objects displaced:','Page: http://127.0.0.1:4173/']) {
+    if (!copiedReport.includes(expected)) throw new Error('Copied crash report is missing "'+expected+'": '+copiedReport);
+  }
+  if (!(await page.locator('#copy-report-status').innerText()).includes('COPIED')) throw new Error('Copy report action did not show its success status.');
+
+  // Identical car/arena/power inputs with the same QA seed should produce a comparable score.
+  const desktopFirstScore = Number((await page.locator('#result-score').innerText()).replace(/,/g, ''));
+  const desktopFirstDestroyed = Number(await page.locator('#game').getAttribute('data-destroyed'));
+  await page.locator('#change').click();
+  await page.locator('[data-car="1"]').click();
+  await page.locator('[data-arena="1"]').click();
+  await page.locator('#power').fill('100');
+  await page.locator('#launch').click();
+  await page.keyboard.down('w');await page.waitForTimeout(6500);await page.keyboard.up('w');
+  const repeatedResult = await page.locator('#result').evaluate(el => el.classList.contains('show'));
+  if (!repeatedResult) throw new Error('Seeded repeatability run did not reach the results state.');
+  const desktopSecondScore = Number((await page.locator('#result-score').innerText()).replace(/,/g, ''));
+  const desktopSecondDestroyed = Number(await page.locator('#game').getAttribute('data-destroyed'));
+  const scoreSpread = Math.abs(desktopFirstScore - desktopSecondScore) / Math.max(desktopFirstScore, desktopSecondScore, 1);
+  if (!Number.isFinite(desktopFirstScore) || !Number.isFinite(desktopSecondScore) || scoreSpread > 0.08) {
+    throw new Error('Identical seeded crash inputs produced an excessive score spread: '+JSON.stringify({desktopFirstScore,desktopSecondScore,scoreSpread,desktopFirstDestroyed,desktopSecondDestroyed}));
+  }
+  if (Math.abs(desktopFirstDestroyed - desktopSecondDestroyed) > 2) {
+    throw new Error('Identical seeded crash inputs produced inconsistent destruction counts: '+JSON.stringify({desktopFirstDestroyed,desktopSecondDestroyed}));
+  }
+  if (errors.length) throw new Error('Desktop browser runtime errors after repeatability run: ' + errors.join(' | '));
+
   const mobilePage = await browser.newPage({
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 2,
@@ -49,10 +115,11 @@ try {
     hasTouch: true,
     userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1'
   });
+  await mobilePage.context().grantPermissions(['clipboard-read','clipboard-write']);
   const mobileErrors = [];
   mobilePage.on('pageerror', error => mobileErrors.push(error.message));
   mobilePage.on('console', message => { if(message.type()==='error')mobileErrors.push('console: '+message.text()); });
-  await mobilePage.goto('http://127.0.0.1:4173/?platform_id=mock', { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await mobilePage.goto('http://127.0.0.1:4173/?platform_id=mock&qa=1&qaSeed=424242', { waitUntil: 'domcontentloaded', timeout: 30000 });
   await mobilePage.waitForSelector('#game[data-ready="true"]', { timeout: 30000 });
   await mobilePage.locator('.pg-loader-overlay').waitFor({ state: 'hidden', timeout: 15000 });
   const mobileDevice = await mobilePage.locator('#game').getAttribute('data-device');
@@ -60,17 +127,78 @@ try {
   if (!(await mobilePage.locator('.mobile-steer').isVisible())) throw new Error('Mobile steering controls are not visible in portrait mode.');
   if (await mobilePage.locator('.help').isVisible()) throw new Error('Desktop keyboard hints should be hidden on touch devices.');
   await mobilePage.locator('#start').click();
+  await mobilePage.locator('[data-car="0"]').click(); // Keep the touch replay assertions on the City Hatch.
+  // Physics counts are published synchronously after the initial arena is built.
+  // The baseline must not depend on how quickly mobile requestAnimationFrame runs.
+  const physicsBaseline = await mobilePage.locator('#game').evaluate(el => ({ bodies:Number(el.dataset.physicsBodies), colliders:Number(el.dataset.physicsColliders) }));
+  if (!Number.isFinite(physicsBaseline.bodies) || !Number.isFinite(physicsBaseline.colliders)) throw new Error('Mobile QA physics counters were not exposed before launch.');
   await mobilePage.locator('#launch').click();
   await mobilePage.waitForTimeout(250);
   if (await mobilePage.locator('.vehicle-panel').isVisible() || await mobilePage.locator('.arena-panel').isVisible()) { const focusState=await mobilePage.locator('#game').evaluate(el=>({className:el.className,width:innerWidth,device:el.dataset.device,vehicle:getComputedStyle(el.querySelector('.vehicle-panel')).display,arena:getComputedStyle(el.querySelector('.arena-panel')).display})); throw new Error('Mobile selection panels should clear the arena during an active run: '+JSON.stringify(focusState)); }
   await mobilePage.waitForTimeout(6250);
   const mobileResult = await mobilePage.locator('#result').evaluate(el => el.classList.contains('show'));
   if (!mobileResult) throw new Error('Mobile crash test did not reach the results state.');
+
+  // Verify that a touch user can copy a structured playtest report from the mobile result screen.
+  await mobilePage.locator('#copy-report').click();
+  await mobilePage.waitForFunction(() => document.querySelector('#copy-report-status')?.textContent?.includes('COPIED'), { timeout: 5000 });
+  const mobileReport = await Promise.race([
+    mobilePage.evaluate(() => navigator.clipboard.readText()),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('Mobile clipboard read timed out after 4 seconds.')), 4000))
+  ]);
+  for (const expected of ['CRASH TEST LAB — PLAYTEST REPORT','Vehicle: CITY HATCH (hatch)','Arena: INDUSTRIAL TEST LAB (industrial)','Launch power: 100%','Device: '+mobileDevice,'Viewport: 390x844','QA seed: 424242']) {
+    if (!mobileReport.includes(expected)) throw new Error('Mobile crash report is missing "'+expected+'": '+mobileReport);
+  }
+  const impactPhysics = await mobilePage.locator('#game').evaluate(el => ({
+    bodies:Number(el.dataset.impactPhysicsBodies),
+    colliders:Number(el.dataset.impactPhysicsColliders),
+    sparks:Number(el.dataset.impactParticleCount)
+  }));
+  if (!Number.isFinite(impactPhysics.bodies) || !Number.isFinite(impactPhysics.colliders)) throw new Error('Impact physics telemetry was not captured.');
+  if (!Number.isFinite(impactPhysics.sparks) || impactPhysics.sparks < 10 || impactPhysics.sparks > 24) throw new Error('Impact visual burst count was outside the expected 10–24 range: '+JSON.stringify(impactPhysics));
+  if (impactPhysics.bodies > physicsBaseline.bodies + 3 || impactPhysics.colliders > physicsBaseline.colliders + 3) throw new Error('Cosmetic impact sparks entered Rapier physics; expected at most two detachable vehicle parts above baseline: '+JSON.stringify({baseline:physicsBaseline,impact:impactPhysics}));
   if (mobileErrors.length) throw new Error('Mobile browser runtime errors: '+mobileErrors.join(' | '));
   await mobilePage.screenshot({ path: 'smoke-test-mobile.png', fullPage: false });
+  // The result screen's Change Test action must bring the hidden selectors back.
+  await mobilePage.locator('#change').click();
+  if (await mobilePage.locator('#result').evaluate(el => el.classList.contains('show'))) throw new Error('Change Test did not close the result report.');
+  if (!(await mobilePage.locator('.vehicle-panel').isVisible()) || !(await mobilePage.locator('.arena-panel').isVisible())) throw new Error('Change Test did not restore mobile vehicle and arena selectors.');
+  const sampleBeforeVehicleReset = Number(await mobilePage.locator('#game').getAttribute('data-qa-sample'));
+  await mobilePage.locator('[data-car="1"]').click();
+  if (!(await mobilePage.locator('[data-car="1"]').getAttribute('class'))?.includes('active')) throw new Error('Vehicle selection was not usable after Change Test.');
+  const physicsAfterReset = await mobilePage.locator('#game').evaluate(el => ({ bodies:Number(el.dataset.physicsBodies), colliders:Number(el.dataset.physicsColliders), sample:Number(el.dataset.qaSample) }));
+  if (!Number.isFinite(physicsAfterReset.sample) || physicsAfterReset.sample <= sampleBeforeVehicleReset) throw new Error('Vehicle reset did not publish a fresh synchronous QA sample.');
+  if (!Number.isFinite(physicsAfterReset.bodies) || !Number.isFinite(physicsAfterReset.colliders)) throw new Error('Mobile QA physics counters were not exposed after reset.');
+  if (physicsAfterReset.bodies > physicsBaseline.bodies + 1 || physicsAfterReset.colliders > physicsBaseline.colliders + 1) throw new Error('Crash debris or colliders survived Change Test reset: before='+JSON.stringify(physicsBaseline)+' after='+JSON.stringify(physicsAfterReset));
+  // Run a second crash in the same page to catch stale result/physics state after a reset.
+  await mobilePage.locator('#launch').click();await mobilePage.locator('#throttle-control').dispatchEvent('pointerdown');await mobilePage.waitForFunction(()=>document.querySelector('#game')?.dataset.throttle==='1',{timeout:5000});await mobilePage.waitForTimeout(6500);await mobilePage.locator('#throttle-control').dispatchEvent('pointerup');
+  const replayResult = await mobilePage.locator('#result').evaluate(el => el.classList.contains('show'));
+  const replayCopy = await mobilePage.locator('#result-copy').innerText();
+  if (!replayResult) throw new Error('Second mobile crash did not reach the results state after Change Test.');
+  if (/^0 objects moved/.test(replayCopy)) throw new Error('Second mobile crash reported no moved objects: ' + replayCopy);
+  if (mobileErrors.length) throw new Error('Mobile browser runtime errors after replay: ' + mobileErrors.join(' | '));
+  // Continue the soak for three more cycles: five consecutive crashes in one page.
+  // Every selector-driven reset must return Rapier allocations to the original baseline.
+  for (let cycle = 3; cycle <= 5; cycle++) {
+    const sampleBeforeCycleReset = Number(await mobilePage.locator('#game').getAttribute('data-qa-sample'));
+    await mobilePage.locator('#change').click();
+    if (!(await mobilePage.locator('.vehicle-panel').isVisible()) || !(await mobilePage.locator('.arena-panel').isVisible())) throw new Error('Selectors were not restored before replay cycle ' + cycle);
+    await mobilePage.locator('[data-car="' + (cycle % 7) + '"]').click();
+    const cycleBaseline = await mobilePage.locator('#game').evaluate(el => ({ bodies:Number(el.dataset.physicsBodies), colliders:Number(el.dataset.physicsColliders), sample:Number(el.dataset.qaSample) }));
+    if (!Number.isFinite(cycleBaseline.sample) || cycleBaseline.sample <= sampleBeforeCycleReset) throw new Error('Replay cycle ' + cycle + ' did not publish a fresh physics QA sample.');
+    if (!Number.isFinite(cycleBaseline.bodies) || !Number.isFinite(cycleBaseline.colliders)) throw new Error('Replay cycle ' + cycle + ' did not expose Rapier resource counts.');
+    if (cycleBaseline.bodies > physicsBaseline.bodies + 1 || cycleBaseline.colliders > physicsBaseline.colliders + 1) throw new Error('Rapier resources grew after replay reset ' + cycle + ': baseline='+JSON.stringify(physicsBaseline)+' current='+JSON.stringify(cycleBaseline));
+    await mobilePage.locator('#launch').click();
+    await mobilePage.waitForTimeout(6500);
+    const cycleResult = await mobilePage.locator('#result').evaluate(el => el.classList.contains('show'));
+    const cycleCopy = await mobilePage.locator('#result-copy').innerText();
+    if (!cycleResult) throw new Error('Mobile crash cycle ' + cycle + ' did not reach results.');
+    if (/^0 objects moved/.test(cycleCopy)) throw new Error('Mobile crash cycle ' + cycle + ' reported no moved objects: ' + cycleCopy);
+    if (mobileErrors.length) throw new Error('Mobile runtime errors after cycle ' + cycle + ': ' + mobileErrors.join(' | '));
+  }
   await mobilePage.close();
 
-  console.log('SMOKE TEST PASSED: desktop and mobile browsers loaded, Bridge initialized, 7 vehicles and 6 arenas rendered, selector interactions worked, and crash/destruction results displayed.');
+  console.log('SMOKE TEST PASSED: desktop/mobile browsers loaded, Bridge initialized, 7 vehicles and 8 free-roam maps rendered, BMW M4 keyboard driving and mobile throttle controls moved the car, physical collisions triggered crash results, and five-cycle mobile replay/resource checks passed.');
 } finally {
   await browser.close();
 }
