@@ -571,7 +571,7 @@ function updatePhysics(dt:number){
   if(p0.y<-7||Math.abs(p0.x)>48||Math.abs(p0.z)>48){resetCarOnly();toast('RESPAWN · OUTSIDE PLAY AREA');}
  }
  fixedAccumulator+=dt*slowMotion;const step=1/60;let iterations=0;
- while(fixedAccumulator>=step&&iterations<5){world.timestep=step;world.step(eventQueue);fixedAccumulator-=step;iterations++;eventQueue.drainCollisionEvents((h1,h2,started)=>{if(!started||!launched||impactHandled||(!carColliderHandles.has(h1)&&!carColliderHandles.has(h2)))return;const v=carBody.linvel(),s=Math.hypot(v.x,v.y,v.z);if(s>5.6)registerImpact(s);});}
+ while(fixedAccumulator>=step&&iterations<16){world.timestep=step;world.step(eventQueue);fixedAccumulator-=step;iterations++;eventQueue.drainCollisionEvents((h1,h2,started)=>{if(!started||!launched||impactHandled||(!carColliderHandles.has(h1)&&!carColliderHandles.has(h2)))return;const v=carBody.linvel(),s=Math.hypot(v.x,v.y,v.z);if(s>5.6)registerImpact(s);});}
  if(scoreTimer>=0&&performance.now()>=resultDueAt)finishResult();
  for(const d of debris){if(d.life<999){d.life-=dt;if(d.life<=0){world.removeRigidBody(d.body);scene.remove(d.mesh);d.mesh.geometry.dispose();continue;}}const p=d.body.translation(),q=d.body.rotation();d.mesh.position.set(p.x,p.y,p.z);d.mesh.quaternion.set(q.x,q.y,q.z,q.w);}
  debris=debris.filter(d=>d.life>0);
@@ -619,7 +619,7 @@ let qaFrame=0;
 function frame(now:number) {
  if(platformPaused){animationFrameId=0;return;}
  animationFrameId=requestAnimationFrame(frame);
- const dt=Math.min(.05,(now-lastTime)/1000||0);lastTime=now;
+ const dt=Math.min(.25,(now-lastTime)/1000||0);lastTime=now;
  updatePhysics(dt);
  const p=carModel.root.position;
  const speedNow=carBody?Math.hypot(carBody.linvel().x,carBody.linvel().y,carBody.linvel().z):0;
