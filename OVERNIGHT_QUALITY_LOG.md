@@ -226,3 +226,9 @@
 - Replaced one-shot launch and automatic wall-distance/time crash with throttle, brake/reverse, steering and handbrake drift. Chassis collision events trigger impacts only on physical contact above a speed threshold.
 - Added front/rear replay camera views and an M4 front-shell compression / engine-bay reveal as a visual approximation, not a finite-element crumple solver.
 - Updated browser smoke tests for eight maps and real keyboard/touch throttle input. CI pending.
+
+
+## 2026-12-26 — Remove duplicate map helper declarations
+
+- CI run 92 failed before browser tests because the map helper block was inadvertently duplicated while composing the map builder. Removed only the second copy of the nine helpers; retained one shared implementation and the eight map-specific builder branches.
+- Re-run type-check/build and gameplay smoke on the corrected source before further gameplay tuning. No assertion was relaxed.
