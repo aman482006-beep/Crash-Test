@@ -100,8 +100,12 @@ try {
   if (!(await mobilePage.locator('.vehicle-panel').isVisible()) || !(await mobilePage.locator('.arena-panel').isVisible())) throw new Error('Change Test did not restore mobile vehicle and arena selectors.');
   await mobilePage.locator('[data-car="1"]').click();
   if (!(await mobilePage.locator('[data-car="1"]').getAttribute('class'))?.includes('active')) throw new Error('Vehicle selection was not usable after Change Test.');
-  await mobilePage.waitForTimeout(200);
-  const physicsAfterReset = await mobilePage.locator('#game').evaluate(el => ({ bodies:Number(el.dataset.physicsBodies), colliders:Number(el.dataset.physicsColliders) }));
+  const resetSample = await mobilePage.locator('#game').getAttribute('data-qa-sample');
+  await mobilePage.waitForFunction(previous => {
+    const sample = document.querySelector('#game')?.dataset.qaSample;
+    return sample !== undefined && Number(sample) > Number(previous);
+  }, resetSample, { timeout: 5000 });
+  const physicsAfterReset = await mobilePage.locator('#game').evaluate(el => ({ bodies:Number(el.dataset.physicsBodies), colliders:Number(el.dataset.physicsColliders), sample:Number(el.dataset.qaSample) }));
   if (!Number.isFinite(physicsAfterReset.bodies) || !Number.isFinite(physicsAfterReset.colliders)) throw new Error('Mobile QA physics counters were not exposed after reset.');
   if (physicsAfterReset.bodies > physicsBaseline.bodies + 1 || physicsAfterReset.colliders > physicsBaseline.colliders + 1) throw new Error('Crash debris or colliders survived Change Test reset: before='+JSON.stringify(physicsBaseline)+' after='+JSON.stringify(physicsAfterReset));
   // Run a second crash in the same page to catch stale result/physics state after a reset.
