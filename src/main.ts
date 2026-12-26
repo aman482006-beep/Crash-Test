@@ -223,7 +223,7 @@ if(def.kind==='sport') {
     if(material instanceof THREE.MeshStandardMaterial) {
      const materialName=material.name.toLowerCase();
      // These two material slots cover the G82's exterior shell and lower body panels.
-     if(materialName==='meseszx1mtl'||materialName==='meshesbody151mtl') {
+     if(materialName==='mesheszx1mtl'||materialName==='meshesbody151mtl') {
       material.color.setHex(def.color);
       material.metalness=.78;
       material.roughness=.21;

@@ -25,7 +25,7 @@ try {
   await page.locator('.pg-loader-overlay').waitFor({ state: 'hidden', timeout: 15000 });
   await page.waitForSelector('#game[data-car-model="bmw-m4-g82"][data-car-model-status="loaded"]', { timeout: 60000 });
   const m4VisualState = await page.locator('#game').evaluate(el => ({ paintMaterials:Number(el.dataset.carPaintMaterials), liveryHidden:el.dataset.carLiveryHidden }));
-  if (!Number.isFinite(m4VisualState.paintMaterials) || m4VisualState.paintMaterials < 1) throw new Error('BMW M4 exterior paint materials were not found or recoloured: '+JSON.stringify(m4VisualState));
+  if (!Number.isFinite(m4VisualState.paintMaterials) || m4VisualState.paintMaterials < 3) throw new Error('BMW M4 main shell paint materials were not all found or recoloured: '+JSON.stringify(m4VisualState));
   if (m4VisualState.liveryHidden !== 'true') throw new Error('BMW M4 source motorsport livery was not hidden: '+JSON.stringify(m4VisualState));
   const m4AssetResponse = await page.request.get('http://127.0.0.1:4173/models/bmw-m4.web.glb');
   if (m4AssetResponse.status() !== 200) throw new Error('BMW M4 model asset was not served by the local production build.');

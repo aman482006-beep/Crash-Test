@@ -210,3 +210,10 @@
 - Inspected the GLB material table: the exterior shell uses `Mesheszx1Mtl`; the first pass targeted only `Meshesbody151Mtl`, which did not recolour the visible shell.
 - Apply metallic blue paint to both exterior material slots, explicitly hide the livery mesh, publish QA state for the paint/livery result, and assert these in the desktop smoke test.
 - Tighten the follow camera and reduce FOV for a larger, clearer vehicle view while retaining the test environment. CI pending for this corrective commit.
+
+
+## 2026-12-26 — M4 exterior shell matcher typo
+
+- The deployed QA snapshot showed only one of the three expected painted meshes. The main shell material is named `Mesheszx1Mtl`; a typo in its lower-case matcher omitted the "h", so only the smaller `Meshesbody151Mtl` panel was recoloured.
+- Corrected the exact material identifier and raised the smoke-test minimum from one to three matching mesh-material assignments (two exterior shell meshes plus the smaller body panel). This prevents a partial repaint from being reported as complete.
+- Deployment and browser smoke verification pending.
