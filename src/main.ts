@@ -295,7 +295,7 @@ function resetWorldObjects() {
  $('game').dataset.impactParticleCount='0';
  targets=[];
 }
-function getArenaSpawn(){const positions:[number,number,number][]=[[-4,40,0],[-42,29,0],[-40,34,0],[-20,42,0],[-42,40,0],[0,42,0],[-42,38,0],[-40,34,-Math.PI/2]];const [x,z,yaw]=positions[selectedArena]||positions[0];return{x,y:.56,z,yaw};}
+function getArenaSpawn(){const positions:[number,number,number][]=[[-4,40,0],[0,40,0],[-40,34,0],[-20,42,0],[-42,40,0],[0,42,0],[-42,38,0],[-40,34,-Math.PI/2]];const [x,z,yaw]=positions[selectedArena]||positions[0];return{x,y:.56,z,yaw};}
 function surfaceAt(x:number,z:number){for(let i=surfaceZones.length-1;i>=0;i--){const s=surfaceZones[i];if(x>=s.minX&&x<=s.maxX&&z>=s.minZ&&z<=s.maxZ)return s;}return{friction:arenas[selectedArena].friction,label:'OPEN TERRAIN'};}
 function addSurfaceZone(minX:number,maxX:number,minZ:number,maxZ:number,friction:number,label:string){surfaceZones.push({minX,maxX,minZ,maxZ,friction,label});}
 function addRoad(points:THREE.Vector3[],width:number,color:number,friction:number,label:string){
