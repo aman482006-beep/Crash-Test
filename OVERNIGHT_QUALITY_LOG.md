@@ -130,3 +130,12 @@
 - **Test evidence:** Awaiting GitHub Actions on this commit. The previous five-cycle mobile replay/resource soak passed run [51922378950](https://github.com/aman482006-beep/Crash-Test/actions/runs/51922378950); no pass is claimed for the new repeatability assertion yet.
 - **Unresolved risks:** Seeded RNG controls the main gameplay impulse variation but cannot guarantee identical physics across different devices, Rapier versions, browser scheduling, or different frame timing. The 8% tolerance is a regression threshold, not proof of physically realistic scoring.
 - **Next highest-priority candidate:** If the seeded repeatability test passes, measure score repeatability without `qaSeed` to decide whether normal-game randomness feels intentional or overwhelms player skill.
+
+ 
+## 2026-12-26 15:50 IST — Add one-tap crash report copying for live playtests
+
+- **Problem found:** Browser preview enables rapid playtesting, but translating an observed crash into actionable feedback requires manually noting the selected vehicle, arena, power, score, destruction count and device context. Those details are easy to forget or misreport.
+- **Change made:** Added a `COPY CRASH REPORT` action to the results screen. It copies vehicle, arena, launch power, impact score/rank, displaced-object count, approach speed, device, viewport, QA seed, page URL and browser user agent. Added an accessible status message and a textarea-based clipboard fallback. Extended the desktop smoke test to read the clipboard and assert that key context fields are present.
+- **Test evidence:** Awaiting CI on this commit. The previous game-code commit `5927dc674ed75e1e472a6ef9e5f39e270683e6da` is being checked by run [51933801897](https://github.com/aman482006-beep/Crash-Test/actions/runs/51933801897); this clipboard action and its assertion are not yet verified.
+- **Unresolved risks:** Clipboard access depends on browser permission and secure-context support; the fallback is included but still needs a real-phone check. The report is copied locally and is not automatically submitted anywhere.
+- **Next highest-priority candidate:** Verify the seeded score-repeatability test and report-copy action on CI, then confirm the report can be pasted intact from the Vercel mobile preview into the feedback chat.

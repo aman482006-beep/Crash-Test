@@ -7,6 +7,7 @@ const browser = await chromium.launch({
 });
 try {
   const page = await browser.newPage({ viewport: { width: 1365, height: 860 } });
+  await page.context().grantPermissions(['clipboard-read','clipboard-write']);
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if(message.type()==='error')errors.push('console: '+message.text()); });
   await page.goto('http://127.0.0.1:4173/?platform_id=mock&qa=1&qaSeed=424242', { waitUntil: 'domcontentloaded', timeout: 30000 });
@@ -59,6 +60,14 @@ try {
     throw new Error('Crash test did not reach the results state. Runtime telemetry: ' + JSON.stringify(debug));
   }
   if (errors.length) throw new Error('Desktop browser runtime errors: ' + errors.join(' | '));
+
+  // The result screen should provide a structured report that can be pasted into feedback.
+  await page.locator('#copy-report').click();
+  const copiedReport = await page.evaluate(() => navigator.clipboard.readText());
+  for (const expected of ['CRASH TEST LAB — PLAYTEST REPORT','Vehicle: MONSTER TRUCK','Arena: DUST BOWL','Launch power: 100%','Impact score:','Objects displaced:','Page: http://127.0.0.1:4173/']) {
+    if (!copiedReport.includes(expected)) throw new Error('Copied crash report is missing "'+expected+'": '+copiedReport);
+  }
+  if (!(await page.locator('#copy-report-status').innerText()).includes('COPIED')) throw new Error('Copy report action did not show its success status.');
 
   // Identical car/arena/power inputs with the same QA seed should produce a comparable score.
   const desktopFirstScore = Number((await page.locator('#result-score').innerText()).replace(/,/g, ''));

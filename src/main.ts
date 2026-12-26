@@ -45,7 +45,7 @@ app.innerHTML =
 '<footer class="bottom-hud"><div class="power-card"><div class="control-head"><span>LAUNCH POWER</span><b id="power-value">85%</b></div><input id="power" type="range" min="25" max="100" value="85"></div><button class="launch-btn" id="launch">▶ LAUNCH</button><button class="reset-btn" id="reset">↻ RESET TEST</button></footer>'+
 '<div class="help" id="control-hint">A / D OR ← / → STEER<br>W / SPACE LAUNCH · R RESET</div>'+
 '<div class="overlay" id="welcome"><div class="welcome-card"><div class="welcome-art">🚘<span>💥</span></div><div class="eyebrow">THE IMPACT EXPERIMENTS BEGIN</div><h1>CRASH TEST<br><em>LAB</em></h1><p>Seven purpose-built vehicles. Six destructive arenas. Build momentum, smash the target wall and chase the biggest impact score.</p><div class="welcome-facts"><span>7 VEHICLES</span><span>6 ARENAS</span><span>3D PHYSICS</span></div><button class="launch-btn" id="start">ENTER THE LAB <b>→</b></button><small id="welcome-hint">Best experienced with sound on. Use WASD or touch controls.</small></div></div>'+
-'<div class="result-overlay" id="result"><div class="result-card"><div class="eyebrow">TEST REPORT</div><h2>IMPACT COMPLETE</h2><strong id="result-score">0</strong><span>FINAL IMPACT SCORE</span><p id="result-copy">Nice hit. Try a different car or arena.</p><div class="result-actions"><button id="again" class="launch-btn">RUN IT AGAIN</button><button id="change" class="reset-btn">CHANGE TEST</button></div></div></div>'+
+'<div class="result-overlay" id="result"><div class="result-card"><div class="eyebrow">TEST REPORT</div><h2>IMPACT COMPLETE</h2><strong id="result-score">0</strong><span>FINAL IMPACT SCORE</span><p id="result-copy">Nice hit. Try a different car or arena.</p><div class="result-actions"><button id="again" class="launch-btn">RUN IT AGAIN</button><button id="change" class="reset-btn">CHANGE TEST</button></div><button id="copy-report" class="reset-btn copy-report-btn">COPY CRASH REPORT</button><small id="copy-report-status" class="copy-report-status" aria-live="polite"></small></div></div>'+
 '</main>';
 
 const $ = <T extends HTMLElement = HTMLElement>(id:string) => document.getElementById(id) as T;
@@ -319,6 +319,38 @@ function playImpact() {
 function toast(message:string) {
  $('toast').textContent=message;$('toast').classList.add('show');window.setTimeout(()=>$('toast').classList.remove('show'),1900);
 }
+async function copyCrashReport() {
+ const game=$('game');
+ const params=new URLSearchParams(location.search);
+ const report=[
+  'CRASH TEST LAB — PLAYTEST REPORT',
+  'Vehicle: '+cars[selectedCar].name+' ('+cars[selectedCar].id+')',
+  'Arena: '+arenas[selectedArena].name+' ('+arenas[selectedArena].id+')',
+  'Launch power: '+launchPower+'%',
+  'Impact score: '+impactValue.toLocaleString(),
+  'Rank: '+game.dataset.impactGrade,
+  'Objects displaced: '+game.dataset.destroyed,
+  'Impact approach speed: '+pendingImpactSpeed.toFixed(2)+' m/s',
+  'Device: '+(game.dataset.device||'unknown'),
+  'Viewport: '+innerWidth+'x'+innerHeight,
+  'QA seed: '+(params.get('qaSeed')||'random'),
+  'Page: '+location.href,
+  'Browser: '+navigator.userAgent
+ ].join('\n');
+ const status=$('copy-report-status');
+ try {
+  if(!navigator.clipboard?.writeText)throw new Error('Clipboard API unavailable');
+  await navigator.clipboard.writeText(report);
+  status.textContent='COPIED · PASTE THIS REPORT INTO CHATGPT';
+ } catch {
+  const field=document.createElement('textarea');
+  field.value=report;field.setAttribute('readonly','');
+  field.style.position='fixed';field.style.opacity='0';
+  document.body.appendChild(field);field.select();
+  const copied=document.execCommand('copy');field.remove();
+  status.textContent=copied?'COPIED · PASTE THIS REPORT INTO CHATGPT':'COPY FAILED · PLEASE SHARE THE RESULT DETAILS MANUALLY';
+ }
+}
 function launch() {
  if(launched||resultShown)return;
  resetImpactRandomForRun();
@@ -503,6 +535,7 @@ function initUI() {
  $('again').addEventListener('click',async()=>{$('result').classList.remove('show');await showInterstitialAtBreak();rebuildTest();});
  $('change').addEventListener('click',()=>{$('result').classList.remove('show');$('welcome').classList.add('hidden');});
  $('sound').addEventListener('click',()=>{soundOn=!soundOn;$('sound').textContent=soundOn?'♫ SOUND ON':'♪ SOUND OFF';if(soundOn)playTone(520,.1);});
+ $('copy-report').addEventListener('click',()=>{void copyCrashReport();});
 
  const press=(id:string,dir:number)=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();steering=dir;});b.addEventListener('pointerup',()=>{if(steering===dir)steering=0;});b.addEventListener('pointerleave',()=>{if(steering===dir)steering=0;});b.addEventListener('pointercancel',()=>{if(steering===dir)steering=0;});b.addEventListener('lostpointercapture',()=>{if(steering===dir)steering=0;});};
  press('left-steer',-1);press('right-steer',1);
