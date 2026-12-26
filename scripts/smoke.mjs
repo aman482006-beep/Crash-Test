@@ -88,6 +88,14 @@ try {
   await mobilePage.waitForTimeout(6250);
   const mobileResult = await mobilePage.locator('#result').evaluate(el => el.classList.contains('show'));
   if (!mobileResult) throw new Error('Mobile crash test did not reach the results state.');
+  const impactPhysics = await mobilePage.locator('#game').evaluate(el => ({
+    bodies:Number(el.dataset.impactPhysicsBodies),
+    colliders:Number(el.dataset.impactPhysicsColliders),
+    sparks:Number(el.dataset.impactParticleCount)
+  }));
+  if (!Number.isFinite(impactPhysics.bodies) || !Number.isFinite(impactPhysics.colliders)) throw new Error('Impact physics telemetry was not captured.');
+  if (!Number.isFinite(impactPhysics.sparks) || impactPhysics.sparks < 10 || impactPhysics.sparks > 24) throw new Error('Impact visual burst count was outside the expected 10–24 range: '+JSON.stringify(impactPhysics));
+  if (impactPhysics.bodies > physicsBaseline.bodies + 3 || impactPhysics.colliders > physicsBaseline.colliders + 3) throw new Error('Cosmetic impact sparks entered Rapier physics; expected at most two detachable vehicle parts above baseline: '+JSON.stringify({baseline:physicsBaseline,impact:impactPhysics}));
   if (mobileErrors.length) throw new Error('Mobile browser runtime errors: '+mobileErrors.join(' | '));
   await mobilePage.screenshot({ path: 'smoke-test-mobile.png', fullPage: false });
   // The result screen's Change Test action must bring the hidden selectors back.

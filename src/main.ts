@@ -9,6 +9,7 @@ type CarDef = { id:string; name:string; kind:CarKind; color:number; mass:number;
 type ArenaDef = { id:string; name:string; subtitle:string; icon:string; floor:number; wall:number; sky:number; accent:number; friction:number; };
 type Target = { body:RAPIER.RigidBody; start:THREE.Vector3; counted:boolean };
 type Debris = { body:RAPIER.RigidBody; mesh:THREE.Mesh; life:number };
+type ImpactParticle = { mesh:THREE.Mesh; velocity:THREE.Vector3; spin:THREE.Vector3; life:number; maxLife:number };
 type LoosePart = { mesh:THREE.Mesh; local:THREE.Vector3; label:string; detached:boolean };
 type CarModel = { root:THREE.Group; wheels:THREE.Group[]; parts:LoosePart[]; def:CarDef };
 
@@ -52,6 +53,7 @@ let selectedCar = 0, selectedArena = 0, launchPower = 85, credits = 1250, best =
 let world:RAPIER.World, carBody:RAPIER.RigidBody, carCollider:RAPIER.Collider;
 let scene:THREE.Scene, camera:THREE.PerspectiveCamera, renderer:THREE.WebGLRenderer;
 let carModel:CarModel, targets:Target[] = [], arenaBodies:RAPIER.RigidBody[] = [], arenaMeshes:THREE.Object3D[] = [], debris:Debris[] = [];
+let impactParticles:ImpactParticle[] = [];
 let launched = false, impactHandled = false, resultShown = false, elapsed = 0, scoreTimer = -1, impactValue = 0, pendingImpactSpeed = 0, lastApproachSpeed = 0;
 let steering = 0, slowMotion = 1, impactFlash = 0, audioCtx:AudioContext|null = null;
 let bridgeReady=false, platformPaused=false, platformAudioEnabled=true, animationFrameId=0;
@@ -177,7 +179,11 @@ function resetWorldObjects() {
  }
  arenaMeshes=[];
  for(const d of debris) {if(d.body) world.removeRigidBody(d.body);scene.remove(d.mesh);d.mesh.geometry.dispose();}
- debris=[]; targets=[];
+ debris=[];
+ for(const particle of impactParticles) {scene.remove(particle.mesh);particle.mesh.geometry.dispose();}
+ impactParticles=[];
+ $('game').dataset.impactParticleCount='0';
+ targets=[];
 }
 function buildArena() {
  resetWorldObjects();
@@ -354,16 +360,23 @@ function spawnImpactBurst(speed:number) {
  const count=Math.round(THREE.MathUtils.clamp(speed*.85,10,24));
  for(let i=0;i<count;i++) {
   const size=.045+Math.random()*.075;
-  const body=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(origin.x+(Math.random()-.5)*.9,origin.y+.15+Math.random()*.7,origin.z-1.25).setLinearDamping(.12).setAngularDamping(.2));
-  world.createCollider(RAPIER.ColliderDesc.cuboid(size,size,size).setDensity(.35).setRestitution(.38),body);
   const color=i%3===0?0xffe0a1:i%3===1?0xff754d:0xc8d5e2;
   const mesh=new THREE.Mesh(new THREE.BoxGeometry(size*2,size*2,size*2),mat(color,.42,.18));
-  mesh.position.set(origin.x,origin.y,origin.z-1.25);mesh.castShadow=false;scene.add(mesh);
+  mesh.position.set(origin.x+(Math.random()-.5)*.9,origin.y+.15+Math.random()*.7,origin.z-1.25);
+  mesh.castShadow=false;scene.add(mesh);
   const angle=(i/count)*Math.PI*2;
-  body.applyImpulse({x:Math.cos(angle)*(2+speed*.18)+(Math.random()-.5),y:1.5+Math.random()*speed*.12,z:-2-speed*.2},true);
-  body.applyTorqueImpulse({x:Math.random()*2,y:Math.random()*2,z:Math.random()*2},true);
-  debris.push({body,mesh,life:1.25+Math.random()*.45});
+  const life=1.25+Math.random()*.45;
+  impactParticles.push({
+   mesh,
+   velocity:new THREE.Vector3(Math.cos(angle)*(2+speed*.18)+(Math.random()-.5),1.5+Math.random()*speed*.12,-2-speed*.2),
+   spin:new THREE.Vector3(Math.random()*2,Math.random()*2,Math.random()*2),
+   life,
+   maxLife:life
+  });
  }
+ // Impact sparks are presentation-only: they must not create Rapier bodies or
+ // colliders that can disturb scored targets or inflate the physics world.
+ $('game').dataset.impactParticleCount=String(count);
 }
 function registerImpact(speed:number) {
  if(impactHandled)return;
@@ -380,6 +393,12 @@ function registerImpact(speed:number) {
  let destruction=0;
  try { detachParts(speed); } catch(error) { console.warn('Vehicle damage effect skipped:',error); }
  try { spawnImpactBurst(speed); } catch(error) { console.warn('Impact particle burst skipped:',error); }
+ publishQAPhysicsTelemetry();
+ const game=$('game');
+ if(new URLSearchParams(location.search).has('qa')) {
+  game.dataset.impactPhysicsBodies=String(world.bodies.len());
+  game.dataset.impactPhysicsColliders=String(world.colliders.len());
+ }
  try { destruction=countDestroyed(); } catch(error) { console.warn('Destruction tally skipped:',error); }
  try { playImpact(); } catch(error) { console.warn('Impact audio skipped:',error); }
  try { if(navigator.vibrate)navigator.vibrate([35,25,70]); } catch { /* vibration is optional */ }
@@ -434,6 +453,18 @@ function updatePhysics(dt:number) {
   const p=d.body.translation(),q=d.body.rotation();d.mesh.position.set(p.x,p.y,p.z);d.mesh.quaternion.set(q.x,q.y,q.z,q.w);
  }
  debris=debris.filter(d=>d.life>0);
+ for(const particle of impactParticles) {
+  particle.life-=dt;
+  if(particle.life<=0) {scene.remove(particle.mesh);particle.mesh.geometry.dispose();continue;}
+  particle.velocity.y-=9.81*.55*dt;
+  particle.mesh.position.addScaledVector(particle.velocity,dt);
+  particle.mesh.rotation.x+=particle.spin.x*dt;
+  particle.mesh.rotation.y+=particle.spin.y*dt;
+  particle.mesh.rotation.z+=particle.spin.z*dt;
+  const fade=particle.life/particle.maxLife;
+  particle.mesh.scale.setScalar(Math.max(.05,fade));
+ }
+ impactParticles=impactParticles.filter(particle=>particle.life>0);
  const p=carBody.translation(),q=carBody.rotation();
  carModel.root.position.set(p.x,p.y,p.z);carModel.root.quaternion.set(q.x,q.y,q.z,q.w);
  const runtimeGame=$('game');runtimeGame.dataset.launched=String(launched);runtimeGame.dataset.carZ=p.z.toFixed(2);runtimeGame.dataset.carSpeed=Math.hypot(carBody.linvel().x,carBody.linvel().y,carBody.linvel().z).toFixed(2);runtimeGame.dataset.impactHandled=String(impactHandled);runtimeGame.dataset.resultShown=String(resultShown);runtimeGame.dataset.carX=p.x.toFixed(2);runtimeGame.dataset.carY=p.y.toFixed(2);runtimeGame.dataset.lastApproach=lastApproachSpeed.toFixed(2);runtimeGame.dataset.elapsed=elapsed.toFixed(2);runtimeGame.dataset.wallElapsed=((performance.now()-launchStartedAt)/1000).toFixed(2);runtimeGame.dataset.resultWait=((resultDueAt-performance.now())/1000).toFixed(2);
