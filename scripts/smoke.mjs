@@ -63,8 +63,10 @@ try {
   const endZ=Number(await page.locator('#game').getAttribute('data-car-z'));if(!(endZ<startZ-1))throw new Error('Throttle failed to move the BMW forward before impact. start='+startZ+' end='+endZ);
 
   const resultVisible = await page.locator('#result').evaluate(el => el.classList.contains('show'));
-  // SwiftShader can stall WebGL compositing while the live render loop is active; keep the gameplay assertions intact and give screenshot capture a bounded, longer window.
-  await page.screenshot({ path: 'smoke-test.png', fullPage: false, animations: 'disabled', caret: 'hide', timeout: 60000 });
+  // The Playgama mock injects font faces that can remain pending under offline headless Chromium.
+  // Use a screenshot-only system-font override so Playwright's document.fonts.ready gate cannot stall capture.
+  // Gameplay assertions and the live page styling are unchanged; this affects only the saved QA screenshot.
+  await page.screenshot({ path: 'smoke-test.png', fullPage: false, animations: 'disabled', caret: 'hide', timeout: 60000, style: '*,*::before,*::after{font-family:Arial,sans-serif!important;font-synthesis:none!important}' });
   const resultCopy = await page.locator('#result-copy').innerText();
   if (resultVisible && /^0 objects moved/.test(resultCopy)) {
     const debug = await page.locator('#game').evaluate(el => ({ z: el.dataset.carZ, speed: el.dataset.carSpeed, approach: el.dataset.lastApproach, kickCount: el.dataset.targetKickCount, destroyed: el.dataset.destroyed }));
