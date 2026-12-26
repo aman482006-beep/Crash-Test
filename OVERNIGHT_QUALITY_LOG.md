@@ -139,3 +139,12 @@
 - **Test evidence:** Awaiting CI on this commit. The previous game-code commit `5927dc674ed75e1e472a6ef9e5f39e270683e6da` is being checked by run [51933801897](https://github.com/aman482006-beep/Crash-Test/actions/runs/51933801897); this clipboard action and its assertion are not yet verified.
 - **Unresolved risks:** Clipboard access depends on browser permission and secure-context support; the fallback is included but still needs a real-phone check. The report is copied locally and is not automatically submitted anywhere.
 - **Next highest-priority candidate:** Verify the seeded score-repeatability test and report-copy action on CI, then confirm the report can be pasted intact from the Vercel mobile preview into the feedback chat.
+
+ 
+## 2026-12-26 15:54 IST — Fix score-repeatability test navigation
+
+- **Problem found:** GitHub Actions run [51933801897](https://github.com/aman482006-beep/Crash-Test/actions/runs/51933801897) passed TypeScript and production build but the browser smoke test timed out on `#start`. The test clicked `CHANGE TEST`, which correctly closes the result and keeps the already-dismissed welcome screen hidden, then incorrectly tried to click the hidden `ENTER THE LAB` button.
+- **Change made:** Removed the redundant `#start` click from the repeated desktop trial. The test now selects the same vehicle and arena directly after `CHANGE TEST`, keeping the game in its existing session and testing the intended replay path.
+- **Test evidence:** This is a test-only correction. The seeded score-comparison assertion has not yet executed to completion; run 51933801897 did not reach it. The corrected test is awaiting a new CI run.
+- **Unresolved risks:** The score spread and destruction-count tolerance have not yet been validated. The copy-report clipboard assertion has also not yet completed.
+- **Next highest-priority candidate:** Run the full desktop/mobile browser suite and tune the deterministic physics test only if it exposes a real repeatability issue, not by weakening the assertion without evidence.

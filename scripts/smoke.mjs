@@ -73,7 +73,6 @@ try {
   const desktopFirstScore = Number((await page.locator('#result-score').innerText()).replace(/,/g, ''));
   const desktopFirstDestroyed = Number(await page.locator('#game').getAttribute('data-destroyed'));
   await page.locator('#change').click();
-  await page.locator('#start').click();
   await page.locator('[data-car="5"]').click();
   await page.locator('[data-arena="2"]').click();
   await page.locator('#power').fill('100');
