@@ -103,3 +103,12 @@
 - **Test evidence:** Awaiting CI on this commit. The previous code state passed run [51921927105](https://github.com/aman482006-beep/Crash-Test/actions/runs/51921927105); the new per-reset assertions are not considered verified until the new workflow run passes.
 - **Unresolved risks:** These counters cover Rapier allocations, not JavaScript heap usage or GPU resource counts across each mobile crash cycle. Renderer memory telemetry is sampled separately during arena rebuild soak tests.
 - **Next highest-priority candidate:** If resource counts remain stable across the full five-cycle sequence, test whether repeated launches with identical car/arena/power inputs produce explainable score ranges and whether scoring is overly sensitive to random torque.
+
+
+## 2026-12-26 14:06 IST — Per-reset mobile physics-resource soak passed
+
+- **Problem found:** Later crash/replay cycles could theoretically retain stale Rapier rigid bodies or colliders even if the first reset returned the physics world to baseline.
+- **Change made:** The mobile five-cycle Playwright soak now snapshots the physics baseline before play and checks that each subsequent selector-driven reset publishes fresh QA telemetry and returns body/collider counts to within one allocation of that baseline before the next launch.
+- **Test evidence:** GitHub Actions run [51922378950](https://github.com/aman482006-beep/Crash-Test/actions/runs/51922378950) completed successfully. TypeScript and production Vite build, Chromium installation, desktop gameplay smoke, portrait-mobile gameplay/replay smoke with all five crash cycles and per-reset Rapier count assertions, screenshot upload, package-size check, and Playables ZIP packaging all passed. Playables artifact ID `17902226852` was produced (1,707,001 bytes for the Actions artifact). The inner submission ZIP is 1,042,070 bytes (3,080,371 bytes uncompressed) and passed local `unzip -t` verification.
+- **Unresolved risks:** This is automated headless Chromium evidence using software WebGL and a mocked Playgama Bridge. It does not measure physical-device frame rate, real-device GPU/heap memory, actual Playgama runtime behavior, or human-perceived crash quality; no human playtest or platform approval has occurred.
+- **Next highest-priority candidate:** Test score repeatability and sensitivity to randomized torque with the same vehicle, arena, and launch-power inputs; identify whether the score communicates impact consistently or rewards random variation.
