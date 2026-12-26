@@ -78,6 +78,12 @@ try {
   if (!(await mobilePage.locator('.mobile-steer').isVisible())) throw new Error('Mobile steering controls are not visible in portrait mode.');
   if (await mobilePage.locator('.help').isVisible()) throw new Error('Desktop keyboard hints should be hidden on touch devices.');
   await mobilePage.locator('#start').click();
+  // QA telemetry is sampled every 30 animation frames; wait for the first sample
+  // instead of racing the instrumentation on a fresh mobile page.
+  await mobilePage.waitForFunction(() => {
+    const game = document.querySelector('#game');
+    return game?.dataset.physicsBodies !== undefined && game?.dataset.physicsColliders !== undefined;
+  }, { timeout: 5000 });
   const physicsBaseline = await mobilePage.locator('#game').evaluate(el => ({ bodies:Number(el.dataset.physicsBodies), colliders:Number(el.dataset.physicsColliders) }));
   if (!Number.isFinite(physicsBaseline.bodies) || !Number.isFinite(physicsBaseline.colliders)) throw new Error('Mobile QA physics counters were not exposed before launch.');
   await mobilePage.locator('#launch').click();
