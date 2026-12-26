@@ -70,7 +70,7 @@ try {
   const mobileErrors = [];
   mobilePage.on('pageerror', error => mobileErrors.push(error.message));
   mobilePage.on('console', message => { if(message.type()==='error')mobileErrors.push('console: '+message.text()); });
-  await mobilePage.goto('http://127.0.0.1:4173/?platform_id=mock', { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await mobilePage.goto('http://127.0.0.1:4173/?platform_id=mock&qa=1', { waitUntil: 'domcontentloaded', timeout: 30000 });
   await mobilePage.waitForSelector('#game[data-ready="true"]', { timeout: 30000 });
   await mobilePage.locator('.pg-loader-overlay').waitFor({ state: 'hidden', timeout: 15000 });
   const mobileDevice = await mobilePage.locator('#game').getAttribute('data-device');
@@ -78,6 +78,8 @@ try {
   if (!(await mobilePage.locator('.mobile-steer').isVisible())) throw new Error('Mobile steering controls are not visible in portrait mode.');
   if (await mobilePage.locator('.help').isVisible()) throw new Error('Desktop keyboard hints should be hidden on touch devices.');
   await mobilePage.locator('#start').click();
+  const physicsBaseline = await mobilePage.locator('#game').evaluate(el => ({ bodies:Number(el.dataset.physicsBodies), colliders:Number(el.dataset.physicsColliders) }));
+  if (!Number.isFinite(physicsBaseline.bodies) || !Number.isFinite(physicsBaseline.colliders)) throw new Error('Mobile QA physics counters were not exposed before launch.');
   await mobilePage.locator('#launch').click();
   await mobilePage.waitForTimeout(250);
   if (await mobilePage.locator('.vehicle-panel').isVisible() || await mobilePage.locator('.arena-panel').isVisible()) { const focusState=await mobilePage.locator('#game').evaluate(el=>({className:el.className,width:innerWidth,device:el.dataset.device,vehicle:getComputedStyle(el.querySelector('.vehicle-panel')).display,arena:getComputedStyle(el.querySelector('.arena-panel')).display})); throw new Error('Mobile selection panels should clear the arena during an active run: '+JSON.stringify(focusState)); }
@@ -92,6 +94,10 @@ try {
   if (!(await mobilePage.locator('.vehicle-panel').isVisible()) || !(await mobilePage.locator('.arena-panel').isVisible())) throw new Error('Change Test did not restore mobile vehicle and arena selectors.');
   await mobilePage.locator('[data-car="1"]').click();
   if (!(await mobilePage.locator('[data-car="1"]').getAttribute('class'))?.includes('active')) throw new Error('Vehicle selection was not usable after Change Test.');
+  await mobilePage.waitForTimeout(200);
+  const physicsAfterReset = await mobilePage.locator('#game').evaluate(el => ({ bodies:Number(el.dataset.physicsBodies), colliders:Number(el.dataset.physicsColliders) }));
+  if (!Number.isFinite(physicsAfterReset.bodies) || !Number.isFinite(physicsAfterReset.colliders)) throw new Error('Mobile QA physics counters were not exposed after reset.');
+  if (physicsAfterReset.bodies > physicsBaseline.bodies + 1 || physicsAfterReset.colliders > physicsBaseline.colliders + 1) throw new Error('Crash debris or colliders survived Change Test reset: before='+JSON.stringify(physicsBaseline)+' after='+JSON.stringify(physicsAfterReset));
   // Run a second crash in the same page to catch stale result/physics state after a reset.
   await mobilePage.locator('#launch').click();
   await mobilePage.waitForTimeout(6500);
