@@ -19,7 +19,7 @@ try {
   const carCount = await page.locator('[data-car]').count();
   const arenaCount = await page.locator('[data-arena]').count();
   if (carCount !== 7) throw new Error('Expected 7 selectable vehicles; found ' + carCount);
-  if (arenaCount !== 6) throw new Error('Expected 6 selectable arenas; found ' + arenaCount);
+  if (arenaCount !== 8) throw new Error('Expected 8 distinct free-roam maps; found ' + arenaCount);
   const bridgeReady = await page.locator('#game').getAttribute('data-bridge-ready');
   if (bridgeReady !== 'true') { const bridgeError=await page.locator('#game').getAttribute('data-bridge-error'); throw new Error('Playgama Bridge did not initialize in mock mode: '+bridgeError); }
   await page.locator('.pg-loader-overlay').waitFor({ state: 'hidden', timeout: 15000 });
@@ -45,7 +45,7 @@ try {
   if (!Number.isFinite(beforeArenaSoak.bodies) || !Number.isFinite(afterArenaSoak.bodies) || !Number.isFinite(beforeArenaSoak.colliders) || !Number.isFinite(afterArenaSoak.colliders)) throw new Error('Rapier resource diagnostics were not exposed in QA mode.');
   if (afterArenaSoak.bodies > beforeArenaSoak.bodies + 1 || afterArenaSoak.colliders > beforeArenaSoak.colliders + 1) throw new Error('Arena rebuild retained physics resources: before='+JSON.stringify(beforeArenaSoak)+' after='+JSON.stringify(afterArenaSoak));
   // Geometry counts can fluctuate as arena meshes are recreated; do not treat them as a leak signal here.
-  await page.locator('[data-car="5"]').click();
+  await page.locator('[data-car="1"]').click();
   await page.locator('[data-arena="2"]').click();
   // Arrow keys should adjust a focused launch-power slider, not steer the car.
   await page.locator('#power').fill('50');
@@ -55,7 +55,8 @@ try {
   if (adjustedPower !== '51') throw new Error('Focused launch-power slider did not receive ArrowRight; value=' + adjustedPower);
   await page.locator('#power').fill('100');
   await page.locator('#launch').click();
-  await page.waitForTimeout(6500);
+  const startZ=Number(await page.locator('#game').getAttribute('data-car-z'));await page.keyboard.down('w');await page.waitForTimeout(6500);await page.keyboard.up('w');
+  const endZ=Number(await page.locator('#game').getAttribute('data-car-z'));if(!(endZ<startZ-1))throw new Error('Throttle failed to move the BMW forward before impact. start='+startZ+' end='+endZ);
 
   const resultVisible = await page.locator('#result').evaluate(el => el.classList.contains('show'));
   await page.screenshot({ path: 'smoke-test.png', fullPage: false });
@@ -73,7 +74,7 @@ try {
   // The result screen should provide a structured report that can be pasted into feedback.
   await page.locator('#copy-report').click();
   const copiedReport = await page.evaluate(() => navigator.clipboard.readText());
-  for (const expected of ['CRASH TEST LAB — PLAYTEST REPORT','Vehicle: MONSTER TRUCK','Arena: DUST BOWL','Launch power: 100%','Impact score:','Objects displaced:','Page: http://127.0.0.1:4173/']) {
+  for (const expected of ['CRASH TEST LAB — PLAYTEST REPORT','Vehicle: BMW M4 COMPETITION','Arena: DESERT RANGE','Launch power: 100%','Impact score:','Objects displaced:','Page: http://127.0.0.1:4173/']) {
     if (!copiedReport.includes(expected)) throw new Error('Copied crash report is missing "'+expected+'": '+copiedReport);
   }
   if (!(await page.locator('#copy-report-status').innerText()).includes('COPIED')) throw new Error('Copy report action did not show its success status.');
@@ -138,7 +139,7 @@ try {
     mobilePage.evaluate(() => navigator.clipboard.readText()),
     new Promise((_, reject) => setTimeout(() => reject(new Error('Mobile clipboard read timed out after 4 seconds.')), 4000))
   ]);
-  for (const expected of ['CRASH TEST LAB — PLAYTEST REPORT','Vehicle: CITY HATCH','Arena: CRASH LAB','Launch power: 85%','Device: '+mobileDevice,'Viewport: 390x844','QA seed: 424242']) {
+  for (const expected of ['CRASH TEST LAB — PLAYTEST REPORT','Vehicle: CITY HATCH','Arena: INDUSTRIAL TEST LAB','Launch power: 100%','Device: '+mobileDevice,'Viewport: 390x844','QA seed: 424242']) {
     if (!mobileReport.includes(expected)) throw new Error('Mobile crash report is missing "'+expected+'": '+mobileReport);
   }
   const impactPhysics = await mobilePage.locator('#game').evaluate(el => ({
@@ -163,8 +164,7 @@ try {
   if (!Number.isFinite(physicsAfterReset.bodies) || !Number.isFinite(physicsAfterReset.colliders)) throw new Error('Mobile QA physics counters were not exposed after reset.');
   if (physicsAfterReset.bodies > physicsBaseline.bodies + 1 || physicsAfterReset.colliders > physicsBaseline.colliders + 1) throw new Error('Crash debris or colliders survived Change Test reset: before='+JSON.stringify(physicsBaseline)+' after='+JSON.stringify(physicsAfterReset));
   // Run a second crash in the same page to catch stale result/physics state after a reset.
-  await mobilePage.locator('#launch').click();
-  await mobilePage.waitForTimeout(6500);
+  await mobilePage.locator('#launch').click();await mobilePage.locator('#throttle-control').dispatchEvent('pointerdown');await mobilePage.waitForTimeout(6500);await mobilePage.locator('#throttle-control').dispatchEvent('pointerup');
   const replayResult = await mobilePage.locator('#result').evaluate(el => el.classList.contains('show'));
   const replayCopy = await mobilePage.locator('#result-copy').innerText();
   if (!replayResult) throw new Error('Second mobile crash did not reach the results state after Change Test.');

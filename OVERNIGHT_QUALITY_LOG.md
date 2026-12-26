@@ -217,3 +217,12 @@
 - The deployed QA snapshot showed only one of the three expected painted meshes. The main shell material is named `Mesheszx1Mtl`; a typo in its lower-case matcher omitted the "h", so only the smaller `Meshesbody151Mtl` panel was recoloured.
 - Corrected the exact material identifier and raised the smoke-test minimum from one to three matching mesh-material assignments (two exterior shell meshes plus the smaller body panel). This prevents a partial repaint from being reported as complete.
 - Deployment and browser smoke verification pending.
+
+
+## 2026-12-26 — Free-roam maps, driving controls and crash replay (first implementation)
+
+- Expanded to eight themed environments: industrial, desert, snow/ice, coastal island, mountain pass, downtown city, forest/off-road and retained Neon Grid. Each has distinct roads, surface presets, landmarks and obstacle placement.
+- Added Rapier trimesh road collision, open terrain and map-specific spawn points with props ahead. Players can steer away and continue roaming.
+- Replaced one-shot launch and automatic wall-distance/time crash with throttle, brake/reverse, steering and handbrake drift. Chassis collision events trigger impacts only on physical contact above a speed threshold.
+- Added front/rear replay camera views and an M4 front-shell compression / engine-bay reveal as a visual approximation, not a finite-element crumple solver.
+- Updated browser smoke tests for eight maps and real keyboard/touch throttle input. CI pending.

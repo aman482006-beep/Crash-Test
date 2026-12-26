@@ -9,6 +9,7 @@ import './style.css';
 type CarKind = 'hatch'|'sport'|'muscle'|'buggy'|'van'|'monster'|'bus';
 type CarDef = { id:string; name:string; kind:CarKind; color:number; mass:number; power:number; grip:number; width:number; length:number; wheel:number; };
 type ArenaDef = { id:string; name:string; subtitle:string; icon:string; floor:number; wall:number; sky:number; accent:number; friction:number; };
+type SurfaceZone = { minX:number; maxX:number; minZ:number; maxZ:number; friction:number; label:string };
 type Target = { body:RAPIER.RigidBody; start:THREE.Vector3; counted:boolean };
 type Debris = { body:RAPIER.RigidBody; mesh:THREE.Mesh; life:number };
 type ImpactParticle = { mesh:THREE.Mesh; velocity:THREE.Vector3; spin:THREE.Vector3; life:number; maxLife:number };
@@ -25,12 +26,14 @@ const cars:CarDef[] = [
  {id:'bus',name:'CITY BUS',kind:'bus',color:0x42cdbf,mass:4200,power:.72,grip:.7,width:2.35,length:6.2,wheel:.46}
 ];
 const arenas:ArenaDef[] = [
- {id:'lab',name:'CRASH LAB',subtitle:'THE CLASSIC CONCRETE TEST',icon:'🧪',floor:0x202c3a,wall:0xc4d0dc,sky:0x111b29,accent:0xff6548,friction:.9},
- {id:'city',name:'DOWNTOWN',subtitle:'URBAN IMPACT DISTRICT',icon:'🏙️',floor:0x343a44,wall:0x8594a2,sky:0x19263a,accent:0x61a8e9,friction:.86},
- {id:'desert',name:'DUST BOWL',subtitle:'SANDSTONE SMASH TEST',icon:'🏜️',floor:0x9c7048,wall:0xe4bc7b,sky:0xd18b59,accent:0xf0c078,friction:.78},
- {id:'ice',name:'FROST TRACK',subtitle:'LOW-GRIP ICE EXPERIMENT',icon:'❄️',floor:0x8ab7ca,wall:0xe0f3fb,sky:0x8baec2,accent:0x62d9f6,friction:.12},
- {id:'factory',name:'THE FOUNDRY',subtitle:'INDUSTRIAL DEMOLITION',icon:'🏭',floor:0x36312e,wall:0xa77a50,sky:0x211d1b,accent:0xffa15c,friction:.82},
- {id:'neon',name:'NEON GRID',subtitle:'AFTER-DARK CRASH ARENA',icon:'🌃',floor:0x171a31,wall:0x6662b2,sky:0x090d22,accent:0x9a8cff,friction:.72}
+ {id:'industrial',name:'INDUSTRIAL TEST LAB',subtitle:'CONCRETE / CRASH BARRIERS / RAMPS',icon:'🏭',floor:0x777b7f,wall:0xaab0b6,sky:0x202b38,accent:0xff8050,friction:.96},
+ {id:'desert',name:'DESERT RANGE',subtitle:'SAND / DUNES / ROCKY QUARRY',icon:'🏜️',floor:0xb68a56,wall:0x9a6946,sky:0xc98c5b,accent:0xe3b46f,friction:.52},
+ {id:'ice',name:'SNOW & ICE FIELD',subtitle:'FROZEN LAKE / LOW-GRIP TEST',icon:'❄️',floor:0xb7d5e5,wall:0xe5f4f8,sky:0x789db6,accent:0x65cbe9,friction:.16},
+ {id:'coastal',name:'COASTAL ISLAND',subtitle:'ASPHALT / BEACH / CLIFF ROADS',icon:'🏝️',floor:0x9d9b82,wall:0x758c99,sky:0x6b9db9,accent:0x4eb3c8,friction:.82},
+ {id:'mountain',name:'MOUNTAIN PASS',subtitle:'ELEVATION / SWITCHBACKS / TUNNELS',icon:'⛰️',floor:0x717b7a,wall:0x8d9798,sky:0x829cb1,accent:0x9cae90,friction:.74},
+ {id:'city',name:'DOWNTOWN CITY',subtitle:'URBAN ROADS / TRAFFIC / BREAKABLES',icon:'🏙️',floor:0x424a52,wall:0x76828b,sky:0x253547,accent:0xffa46c,friction:.9},
+ {id:'forest',name:'FOREST / OFF-ROAD QUARRY',subtitle:'MUD / LOGS / BOULDERS / ROUGH TERRAIN',icon:'🌲',floor:0x53624a,wall:0x776a4d,sky:0x718b83,accent:0x9b8c62,friction:.62},
+ {id:'neon',name:'NEON GRID',subtitle:'AFTER-DARK DRIFT & IMPACT ARENA',icon:'🌃',floor:0x171a31,wall:0x6662b2,sky:0x090d22,accent:0x9a8cff,friction:.72}
 ];
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -38,24 +41,31 @@ app.innerHTML =
 '<main id="game">'+
 '<canvas id="scene"></canvas><div class="vignette"></div><div class="grain"></div>'+
 '<header class="topbar"><div class="brand"><div class="brand-mark">✹</div><div><b>CRASH TEST LAB</b><small>VEHICLE IMPACT DIVISION</small></div></div><div class="top-stats"><div class="stat">CREDITS <b id="credits">1,250</b></div><div class="stat">BEST IMPACT <b id="best">0</b></div><button class="sound-btn" id="sound" aria-label="Toggle sound">♫ SOUND ON</button></div></header>'+
-'<div class="objective" id="objective"><i></i><span>MISSION 01</span> BREAK THROUGH THE TEST WALL</div>'+
+'<div class="objective" id="objective"><i></i><span>FREE DRIVE</span> EXPLORE · DRIFT · CRASH ANYWHERE</div>'+
 '<aside class="panel vehicle-panel"><div class="eyebrow">01 / VEHICLE SELECT</div><h2>CHOOSE YOUR TEST CAR</h2><div class="vehicle-grid" id="vehicle-list"></div><div class="panel-rule"></div><div class="eyebrow">VEHICLE TELEMETRY</div><div class="telemetry" id="specs"></div></aside>'+
 '<aside class="panel arena-panel"><div class="eyebrow">02 / TEST LOCATION</div><h2>SELECT ARENA</h2><div class="arena-sub" id="map-subtitle">THE CLASSIC CONCRETE TEST</div><div class="arena-list" id="map-list"></div></aside>'+
 '<div class="impact-banner" id="impact"><strong id="impact-score">0</strong><span>IMPACT SCORE</span><small id="impact-detail">WALL BREACHED</small></div>'+
 '<div class="toast" id="toast"></div>'+
-'<div class="mobile-steer"><button id="left-steer">◀</button><button id="right-steer">▶</button></div>'+
-'<footer class="bottom-hud"><div class="power-card"><div class="control-head"><span>LAUNCH POWER</span><b id="power-value">85%</b></div><input id="power" type="range" min="25" max="100" value="85"></div><button class="launch-btn" id="launch">▶ LAUNCH</button><button class="reset-btn" id="reset">↻ RESET TEST</button></footer>'+
-'<div class="help" id="control-hint">A / D OR ← / → STEER<br>W / SPACE LAUNCH · R RESET</div>'+
-'<div class="overlay" id="welcome"><div class="welcome-card"><div class="welcome-art">🚘<span>💥</span></div><div class="eyebrow">THE IMPACT EXPERIMENTS BEGIN</div><h1>CRASH TEST<br><em>LAB</em></h1><p>Seven purpose-built vehicles. Six destructive arenas. Build momentum, smash the target wall and chase the biggest impact score.</p><div class="welcome-facts"><span>7 VEHICLES</span><span>6 ARENAS</span><span>3D PHYSICS</span></div><button class="launch-btn" id="start">ENTER THE LAB <b>→</b></button><small id="welcome-hint">Best experienced with sound on. Use WASD or touch controls.</small></div></div>'+
+'<div class="mobile-steer"><button id="left-steer">◀</button><button id="right-steer">▶</button></div><div class="drive-pedals"><button id="brake-control">BRAKE</button><button id="handbrake-control">DRIFT</button><button id="throttle-control">GAS</button></div>'+
+'<footer class="bottom-hud"><div class="power-card"><div class="control-head"><span>ENGINE OUTPUT</span><b id="power-value">100%</b></div><input id="power" type="range" min="50" max="130" value="100"><div class="speed-readout"><b id="speed-value">0</b><small>KM/H</small><span id="surface-value">ASPHALT</span></div></div><button class="launch-btn" id="launch">START DRIVE</button><button class="reset-btn" id="reset">↻ RESPAWN</button></footer>'+
+'<div class="help" id="control-hint">W / ↑ GAS · S / ↓ BRAKE<br>A / D STEER · SPACE / SHIFT DRIFT · R RESPAWN</div>'+
+'<div class="overlay" id="welcome"><div class="welcome-card"><div class="welcome-art">🚘<span>💥</span></div><div class="eyebrow">THE IMPACT EXPERIMENTS BEGIN</div><h1>CRASH TEST<br><em>LAB</em></h1><p>Drive the BMW M4 across distinct open environments. Explore, drift, hit props and trigger cinematic crash replays.</p><div class="welcome-facts"><span>7 VEHICLES</span><span>8 MAPS</span><span>FREE ROAM</span></div><button class="launch-btn" id="start">ENTER THE LAB <b>→</b></button><small id="welcome-hint">Best experienced with sound on. Use WASD or touch controls.</small></div></div>'+
 '<div class="result-overlay" id="result"><div class="result-card"><div class="eyebrow">TEST REPORT</div><h2>IMPACT COMPLETE</h2><strong id="result-score">0</strong><span>FINAL IMPACT SCORE</span><p id="result-copy">Nice hit. Try a different car or arena.</p><div class="result-actions"><button id="again" class="launch-btn">RUN IT AGAIN</button><button id="change" class="reset-btn">CHANGE TEST</button></div><button id="copy-report" class="reset-btn copy-report-btn">COPY CRASH REPORT</button><small id="copy-report-status" class="copy-report-status" aria-live="polite"></small></div></div>'+
 '</main>';
 
 const $ = <T extends HTMLElement = HTMLElement>(id:string) => document.getElementById(id) as T;
-let selectedCar = 1, selectedArena = 0, launchPower = 85, credits = 1250, best = 0, soundOn = true;
-let world:RAPIER.World, carBody:RAPIER.RigidBody, carCollider:RAPIER.Collider;
+let selectedCar = 1, selectedArena = 0, launchPower = 100, credits = 1250, best = 0, soundOn = true;
+let world:RAPIER.World, eventQueue:RAPIER.EventQueue, carBody:RAPIER.RigidBody, carCollider:RAPIER.Collider;
 let scene:THREE.Scene, camera:THREE.PerspectiveCamera, renderer:THREE.WebGLRenderer;
 let carModel:CarModel, targets:Target[] = [], arenaBodies:RAPIER.RigidBody[] = [], arenaMeshes:THREE.Object3D[] = [], debris:Debris[] = [];
 let impactParticles:ImpactParticle[] = [];
+let surfaceZones:SurfaceZone[]=[];
+let currentSurface='ASPHALT';
+let throttle=0, brake=0, handbrake=0;
+let replayUntil=0, replayStarted=0;
+let carColliderHandles=new Set<number>();
+let m4EngineBay:THREE.Group|null=null;
+let m4BodyShells:THREE.Mesh[]=[];
 let launched = false, impactHandled = false, resultShown = false, elapsed = 0, scoreTimer = -1, impactValue = 0, pendingImpactSpeed = 0, lastApproachSpeed = 0;
 let steering = 0, slowMotion = 1, impactFlash = 0, audioCtx:AudioContext|null = null;
 let bridgeReady=false, platformPaused=false, platformAudioEnabled=true, animationFrameId=0;
@@ -120,6 +130,7 @@ function staticBox(size:THREE.Vector3,pos:THREE.Vector3,color:number,friction=.8
 }
 
 function buildCar(def:CarDef):CarModel {
+ m4BodyShells=[];m4EngineBay=null;
  const root=new THREE.Group(); scene.add(root);
  const fallback=new THREE.Group(); root.add(fallback);
  const wheels:THREE.Group[]=[]; const parts:LoosePart[]=[];
@@ -224,10 +235,8 @@ if(def.kind==='sport') {
      const materialName=material.name.toLowerCase();
      // These two material slots cover the G82's exterior shell and lower body panels.
      if(materialName==='mesheszx1mtl'||materialName==='meshesbody151mtl') {
-      material.color.setHex(def.color);
-      material.metalness=.78;
-      material.roughness=.21;
-      bodyPaintMaterials++;
+      material.color.setHex(def.color);material.metalness=.78;material.roughness=.21;bodyPaintMaterials++;
+      if(!m4BodyShells.includes(object)){m4BodyShells.push(object);object.userData.m4RestPositions=new Float32Array(object.geometry.attributes.position.array as Float32Array);}
      }
      if(materialName.includes('m8rim')) {
       material.color.setHex(0x171c23);
@@ -242,6 +251,11 @@ if(def.kind==='sport') {
   game.dataset.carPaintMaterials=String(bodyPaintMaterials);
   game.dataset.carLiveryHidden=String(hiddenLiveryMeshes>0);
   root.add(m4);
+  const engineBay=new THREE.Group();engineBay.position.set(0,.34,-1.58);engineBay.visible=false;
+  const engineBlock=new THREE.Mesh(new THREE.BoxGeometry(1.12,.34,.9),mat(0x151d26,.55,.62));engineBlock.position.y=.02;engineBlock.castShadow=true;engineBay.add(engineBlock);
+  const engineHead=new THREE.Mesh(new THREE.BoxGeometry(.82,.16,.66),mat(0x68747d,.46,.72));engineHead.position.set(0,.25,0);engineHead.castShadow=true;engineBay.add(engineHead);
+  for(const x of [-.3,.3]){const intake=new THREE.Mesh(new THREE.CylinderGeometry(.08,.08,.48,10),mat(0x9baab3,.35,.84));intake.rotation.x=Math.PI/2;intake.position.set(x,.3,.12);engineBay.add(intake);}
+  root.add(engineBay);m4EngineBay=engineBay;
   fallback.visible=false;
   game.dataset.carModelStatus='loaded';
  }).catch(error=>{
@@ -281,81 +295,76 @@ function resetWorldObjects() {
  $('game').dataset.impactParticleCount='0';
  targets=[];
 }
-function buildArena() {
- resetWorldObjects();
- const a=arenas[selectedArena];
- scene.background=new THREE.Color(a.sky); scene.fog=new THREE.Fog(a.sky,32,100);
- // Large physical ground with visual runway markings.
- const floorBody=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-.3,0));
- world.createCollider(RAPIER.ColliderDesc.cuboid(45,.3,45).setFriction(a.friction),floorBody);addArenaBody(floorBody);
- const floor=meshBox(scene,90,.6,90,a.floor,0,-.3,0);floor.receiveShadow=true;arenaMeshes.push(floor);
- for(let i=-10;i<=10;i++) {
-  const line1=meshBox(scene,.035,.012,68,a.id==='neon'?0x5c59c5:0x657383,i*3,.008,0,.85,.05);
-  const line2=meshBox(scene,68,.012,.035,a.id==='neon'?0x5c59c5:0x657383,0,.009,i*3,.85,.05);
-  arenaMeshes.push(line1,line2);
- }
- // Arena perimeter and side rails are real static colliders.
- staticBox(new THREE.Vector3(.5,1.5,50),new THREE.Vector3(-12,.75,-5),a.wall);
- staticBox(new THREE.Vector3(.5,1.5,50),new THREE.Vector3(12,.75,-5),a.wall);
- // Target wall is built from independent rigid blocks; every block can fly apart.
- const blockColor=a.wall;
- for(let row=0;row<3;row++) for(let col=0;col<9;col++) {
-  const size=new THREE.Vector3(1.28,1.05,.82);
-  const pos=new THREE.Vector3(-5.12+col*1.28,.55+row*1.08,-7.5);
-  rigidBox(size,pos,blockColor,1.15,0,true);
- }
- // Side stacks, barrels and test pylons add optional chain reactions outside the main lane.
- const stackColor=a.id==='desert'?0xd5a66b:a.id==='ice'?0xc9e8f1:a.id==='neon'?0x7773cb:0x8494a5;
- for(const x of [-7.5,7.5]) {
-  for(let row=0;row<3;row++) for(let col=0;col<2;col++) rigidBox(new THREE.Vector3(.88,.88,.88),new THREE.Vector3(x+(col-.5)*.94,.48+row*.9,-5.8),stackColor,.8);
- }
- for(let i=0;i<7;i++) {
-  const x=-8+i*2.66;
-  const body=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x,.72,-15.5).setLinearDamping(.12));
-  world.createCollider(RAPIER.ColliderDesc.cylinder(.65,.28).setDensity(.8).setRestitution(.45),body);
-  const can=new THREE.Mesh(new THREE.CylinderGeometry(.28,.28,.65,16),mat(a.accent,.45,.28));can.position.set(x,.72,-15.5);can.castShadow=true;scene.add(can);
-  targets.push({body,start:new THREE.Vector3(x,.72,-15.5),counted:false});debris.push({body,mesh:can,life:999});
- }
- // Ramp is both visible and collidable.
- const rampBody=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(6,.42,-3));
- world.createCollider(RAPIER.ColliderDesc.cuboid(2.8,.22,3.0).setRotation({x:Math.sin(-.13),y:0,z:0,w:Math.cos(-.13)}).setFriction(.8),rampBody);addArenaBody(rampBody);
- const ramp=meshBox(scene,5.6,.44,6,a.wall,6,.42,-3);ramp.rotation.x=-.26;arenaMeshes.push(ramp);
- // Map silhouettes create a distinct location identity.
- for(let i=0;i<18;i++) {
-  const ang=i/18*Math.PI*2,rad=31+(i%3)*2,h=3+(i*7%9);
-  const b=meshBox(scene,2+(i%3),h,2+(i%2),a.accent,Math.cos(ang)*rad,h/2-.1,Math.sin(ang)*rad,.82,.12);
-  b.castShadow=false;arenaMeshes.push(b);
- }
- if(a.id==='city') for(let i=0;i<6;i++) {const h=7+(i%3)*3;const b=meshBox(scene,2.8,h,2.4,0x293e58,-14+i*5,h/2,-25,.8,.12);arenaMeshes.push(b);}
- if(a.id==='desert') for(let i=0;i<12;i++) {const m=new THREE.Mesh(new THREE.DodecahedronGeometry(.7+(i%4)*.28),mat(0xb98759,.95));m.position.set(-15+(i*13%30),.32,-18-(i%4)*3);m.scale.y=.65;m.castShadow=true;scene.add(m);arenaMeshes.push(m);}
- if(a.id==='ice') {const stripe=meshBox(scene,5,.045,17,0xb8e9f4,-5,.025,-7,.12,.2);arenaMeshes.push(stripe);}
- if(a.id==='factory') for(let i=0;i<5;i++){const tank=new THREE.Mesh(new THREE.CylinderGeometry(.8,.8,3,16),mat(0x777f86,.4,.62));tank.position.set(-13+i*6.5,1.5,-23);tank.castShadow=true;scene.add(tank);arenaMeshes.push(tank);}
- if(a.id==='neon') for(let i=0;i<12;i++){const light=new THREE.PointLight(a.accent,2.4,8);light.position.set(-15+i*2.7,3,-23);scene.add(light);arenaMeshes.push(light);}
- // World title badge.
- const canvas=document.createElement('canvas');canvas.width=512;canvas.height=96;const ctx=canvas.getContext('2d')!;
- ctx.fillStyle='rgba(5,10,18,.8)';ctx.roundRect(0,0,512,96,18);ctx.fill();ctx.font='bold 38px Arial';ctx.fillStyle='#ffffff';ctx.textAlign='center';ctx.fillText(a.name+' / IMPACT ZONE',256,62);
- const label=new THREE.Mesh(new THREE.PlaneGeometry(5.8,1.08),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas),transparent:true,side:THREE.DoubleSide}));
- label.rotation.x=-Math.PI/2;label.position.set(0,.025,-4.5);scene.add(label);arenaMeshes.push(label);
- resetCarOnly();
- publishQAPhysicsTelemetry();
+function getArenaSpawn(){const positions:[number,number,number][]=[[-4,40,0],[-42,29,0],[-40,34,0],[-20,42,0],[-42,40,0],[0,42,0],[-42,38,0],[-40,34,-Math.PI/2]];const [x,z,yaw]=positions[selectedArena]||positions[0];return{x,y:.56,z,yaw};}
+function surfaceAt(x:number,z:number){for(let i=surfaceZones.length-1;i>=0;i--){const s=surfaceZones[i];if(x>=s.minX&&x<=s.maxX&&z>=s.minZ&&z<=s.maxZ)return s;}return{friction:arenas[selectedArena].friction,label:'OPEN TERRAIN'};}
+function addSurfaceZone(minX:number,maxX:number,minZ:number,maxZ:number,friction:number,label:string){surfaceZones.push({minX,maxX,minZ,maxZ,friction,label});}
+function addRoad(points:THREE.Vector3[],width:number,color:number,friction:number,label:string){
+ if(points.length<2)return;const vertices:number[]=[],indices:number[]=[];
+ for(let i=0;i<points.length;i++){const before=points[Math.max(0,i-1)],after=points[Math.min(points.length-1,i+1)],t=new THREE.Vector3(after.x-before.x,0,after.z-before.z).normalize(),side=new THREE.Vector3(-t.z,0,t.x).multiplyScalar(width*.5),p=points[i];vertices.push(p.x+side.x,p.y+.045,p.z+side.z,p.x-side.x,p.y+.045,p.z-side.z);if(i<points.length-1){const n=i*2;indices.push(n,n+2,n+1,n+1,n+2,n+3);}}
+ const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geometry.setIndex(indices);geometry.computeVertexNormals();const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color,roughness:.88,side:THREE.DoubleSide}));mesh.receiveShadow=true;scene.add(mesh);arenaMeshes.push(mesh);
+ const body=world.createRigidBody(RAPIER.RigidBodyDesc.fixed());world.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices)).setFriction(friction),body);addArenaBody(body);
+ for(let i=0;i<points.length-1;i++){const a=points[i],b=points[i+1],pad=width*.55;addSurfaceZone(Math.min(a.x,b.x)-pad,Math.max(a.x,b.x)+pad,Math.min(a.z,b.z)-pad,Math.max(a.z,b.z)+pad,friction,label);}
 }
-function resetCarOnly() {
- // A rebuild starts a new deterministic physics step sequence; don't carry a fractional prior frame forward.
- fixedAccumulator=0;steering=0;
- removeCar();
- const d=cars[selectedCar];
- carBody=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(0,.52,7).setLinearDamping(.045).setAngularDamping(.3).enabledRotations(true,true,true));
- const halfZ=d.length*.48,halfX=d.width*.48;
- carCollider=world.createCollider(RAPIER.ColliderDesc.cuboid(halfX,.52,halfZ).setTranslation(0,0,0).setMass(d.mass*.72).setFriction(d.grip).setRestitution(.08),carBody);
- // The visible cabin and bumpers now have matching collision volume instead of passing through props.
- world.createCollider(RAPIER.ColliderDesc.cuboid(halfX*.78,.34,halfZ*.29).setTranslation(0,.76,-.02).setDensity(d.mass*.00022).setFriction(d.grip).setRestitution(.06),carBody);
- world.createCollider(RAPIER.ColliderDesc.cuboid(halfX*1.04,.13,.12).setTranslation(0,-.24,-halfZ*1.02).setDensity(d.mass*.00012).setFriction(d.grip).setRestitution(.12),carBody);
- world.createCollider(RAPIER.ColliderDesc.cuboid(halfX*1.02,.13,.12).setTranslation(0,-.24,halfZ*1.02).setDensity(d.mass*.0001).setFriction(d.grip).setRestitution(.1),carBody);
- carModel=buildCar(d);
- launched=false;impactHandled=false;resultShown=false;elapsed=0;scoreTimer=-1;impactValue=0;pendingImpactSpeed=0;lastApproachSpeed=0;slowMotion=1;shake=0;
- $('game').classList.remove('is-driving');
- $('impact').classList.remove('show');$('result').classList.remove('show');
- $('objective').innerHTML='<i></i><span>MISSION '+String(selectedArena+1).padStart(2,'0')+'</span> HIT THE TEST WALL OR PROPS';
+function orientedStaticBox(size:THREE.Vector3,pos:THREE.Vector3,color:number,friction=.82,rotY=0){const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,rotY,0)),body=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(pos.x,pos.y,pos.z).setRotation({x:q.x,y:q.y,z:q.z,w:q.w}));world.createCollider(RAPIER.ColliderDesc.cuboid(size.x/2,size.y/2,size.z/2).setFriction(friction),body);addArenaBody(body);const mesh=meshBox(scene,size.x,size.y,size.z,color,pos.x,pos.y,pos.z,.84,.08);mesh.quaternion.copy(q);arenaMeshes.push(mesh);}
+function spawnBarrel(x:number,z:number,color:number){const body=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x,.55,z).setLinearDamping(.12).setAngularDamping(.2));world.createCollider(RAPIER.ColliderDesc.cylinder(.46,.31).setDensity(.9).setFriction(.54).setRestitution(.28),body);const mesh=new THREE.Mesh(new THREE.CylinderGeometry(.31,.31,.92,16),mat(color,.5,.25));mesh.position.set(x,.55,z);mesh.castShadow=true;scene.add(mesh);targets.push({body,start:new THREE.Vector3(x,.55,z),counted:false});debris.push({body,mesh,life:999});}
+function addTree(x:number,z:number,pine=true){const h=pine?2.3:3,trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16,.24,h,8),mat(0x674b35,.95));trunk.position.set(x,h/2,z);trunk.castShadow=true;scene.add(trunk);arenaMeshes.push(trunk);const body=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,h/2,z));world.createCollider(RAPIER.ColliderDesc.cylinder(h/2,.22).setFriction(.82),body);addArenaBody(body);for(let i=0;i<(pine?3:1);i++){const crown=new THREE.Mesh(pine?new THREE.ConeGeometry(1.15-i*.16,1.9,7):new THREE.SphereGeometry(1.05,8,6),mat(pine?0x28543d:0x3f7748,.96));crown.position.set(x,h+i*.7,z);crown.castShadow=true;scene.add(crown);arenaMeshes.push(crown);}}
+function addRock(x:number,z:number,size:number,color:number){const mesh=new THREE.Mesh(new THREE.DodecahedronGeometry(size,0),mat(color,.98));mesh.position.set(x,size*.35,z);mesh.scale.set(1,.68,.9);mesh.castShadow=true;scene.add(mesh);arenaMeshes.push(mesh);const body=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,size*.35,z));world.createCollider(RAPIER.ColliderDesc.cuboid(size*.8,size*.55,size*.8).setFriction(.85),body);addArenaBody(body);}
+function addPalm(x:number,z:number){const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.13,.23,3.2,7),mat(0x8a6541,.95));trunk.position.set(x,1.6,z);trunk.rotation.z=.08;trunk.castShadow=true;scene.add(trunk);arenaMeshes.push(trunk);const body=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,1.6,z));world.createCollider(RAPIER.ColliderDesc.cylinder(1.6,.18).setFriction(.8),body);addArenaBody(body);for(let i=0;i<6;i++){const leaf=new THREE.Mesh(new THREE.ConeGeometry(.22,2.7,5),mat(0x31744a,.95));leaf.position.set(x+Math.cos(i*Math.PI/3),3.15,z+Math.sin(i*Math.PI/3));leaf.rotation.z=-Math.PI/2+Math.sin(i*Math.PI/3)*.45;leaf.castShadow=true;scene.add(leaf);arenaMeshes.push(leaf);}}
+
+function getArenaSpawn(){const positions:[number,number,number][]=[[-4,40,0],[-42,29,0],[-40,34,0],[-20,42,0],[-42,40,0],[0,42,0],[-42,38,0],[-40,34,-Math.PI/2]];const [x,z,yaw]=positions[selectedArena]||positions[0];return{x,y:.56,z,yaw};}
+function surfaceAt(x:number,z:number){for(let i=surfaceZones.length-1;i>=0;i--){const s=surfaceZones[i];if(x>=s.minX&&x<=s.maxX&&z>=s.minZ&&z<=s.maxZ)return s;}return{friction:arenas[selectedArena].friction,label:'OPEN TERRAIN'};}
+function addSurfaceZone(minX:number,maxX:number,minZ:number,maxZ:number,friction:number,label:string){surfaceZones.push({minX,maxX,minZ,maxZ,friction,label});}
+function addRoad(points:THREE.Vector3[],width:number,color:number,friction:number,label:string){
+ if(points.length<2)return;const vertices:number[]=[],indices:number[]=[];
+ for(let i=0;i<points.length;i++){const before=points[Math.max(0,i-1)],after=points[Math.min(points.length-1,i+1)],t=new THREE.Vector3(after.x-before.x,0,after.z-before.z).normalize(),side=new THREE.Vector3(-t.z,0,t.x).multiplyScalar(width*.5),p=points[i];vertices.push(p.x+side.x,p.y+.045,p.z+side.z,p.x-side.x,p.y+.045,p.z-side.z);if(i<points.length-1){const n=i*2;indices.push(n,n+2,n+1,n+1,n+2,n+3);}}
+ const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geometry.setIndex(indices);geometry.computeVertexNormals();const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color,roughness:.88,side:THREE.DoubleSide}));mesh.receiveShadow=true;scene.add(mesh);arenaMeshes.push(mesh);
+ const body=world.createRigidBody(RAPIER.RigidBodyDesc.fixed());world.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices)).setFriction(friction),body);addArenaBody(body);
+ for(let i=0;i<points.length-1;i++){const a=points[i],b=points[i+1],pad=width*.55;addSurfaceZone(Math.min(a.x,b.x)-pad,Math.max(a.x,b.x)+pad,Math.min(a.z,b.z)-pad,Math.max(a.z,b.z)+pad,friction,label);}
+}
+function orientedStaticBox(size:THREE.Vector3,pos:THREE.Vector3,color:number,friction=.82,rotY=0){const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,rotY,0)),body=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(pos.x,pos.y,pos.z).setRotation({x:q.x,y:q.y,z:q.z,w:q.w}));world.createCollider(RAPIER.ColliderDesc.cuboid(size.x/2,size.y/2,size.z/2).setFriction(friction),body);addArenaBody(body);const mesh=meshBox(scene,size.x,size.y,size.z,color,pos.x,pos.y,pos.z,.84,.08);mesh.quaternion.copy(q);arenaMeshes.push(mesh);}
+function spawnBarrel(x:number,z:number,color:number){const body=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x,.55,z).setLinearDamping(.12).setAngularDamping(.2));world.createCollider(RAPIER.ColliderDesc.cylinder(.46,.31).setDensity(.9).setFriction(.54).setRestitution(.28),body);const mesh=new THREE.Mesh(new THREE.CylinderGeometry(.31,.31,.92,16),mat(color,.5,.25));mesh.position.set(x,.55,z);mesh.castShadow=true;scene.add(mesh);targets.push({body,start:new THREE.Vector3(x,.55,z),counted:false});debris.push({body,mesh,life:999});}
+function addTree(x:number,z:number,pine=true){const h=pine?2.3:3,trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16,.24,h,8),mat(0x674b35,.95));trunk.position.set(x,h/2,z);trunk.castShadow=true;scene.add(trunk);arenaMeshes.push(trunk);const body=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,h/2,z));world.createCollider(RAPIER.ColliderDesc.cylinder(h/2,.22).setFriction(.82),body);addArenaBody(body);for(let i=0;i<(pine?3:1);i++){const crown=new THREE.Mesh(pine?new THREE.ConeGeometry(1.15-i*.16,1.9,7):new THREE.SphereGeometry(1.05,8,6),mat(pine?0x28543d:0x3f7748,.96));crown.position.set(x,h+i*.7,z);crown.castShadow=true;scene.add(crown);arenaMeshes.push(crown);}}
+function addRock(x:number,z:number,size:number,color:number){const mesh=new THREE.Mesh(new THREE.DodecahedronGeometry(size,0),mat(color,.98));mesh.position.set(x,size*.35,z);mesh.scale.set(1,.68,.9);mesh.castShadow=true;scene.add(mesh);arenaMeshes.push(mesh);const body=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,size*.35,z));world.createCollider(RAPIER.ColliderDesc.cuboid(size*.8,size*.55,size*.8).setFriction(.85),body);addArenaBody(body);}
+function addPalm(x:number,z:number){const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.13,.23,3.2,7),mat(0x8a6541,.95));trunk.position.set(x,1.6,z);trunk.rotation.z=.08;trunk.castShadow=true;scene.add(trunk);arenaMeshes.push(trunk);const body=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,1.6,z));world.createCollider(RAPIER.ColliderDesc.cylinder(1.6,.18).setFriction(.8),body);addArenaBody(body);for(let i=0;i<6;i++){const leaf=new THREE.Mesh(new THREE.ConeGeometry(.22,2.7,5),mat(0x31744a,.95));leaf.position.set(x+Math.cos(i*Math.PI/3),3.15,z+Math.sin(i*Math.PI/3));leaf.rotation.z=-Math.PI/2+Math.sin(i*Math.PI/3)*.45;leaf.castShadow=true;scene.add(leaf);arenaMeshes.push(leaf);}}
+
+function buildArena(){
+ resetWorldObjects();surfaceZones=[];const a=arenas[selectedArena];scene.background=new THREE.Color(a.sky);scene.fog=new THREE.Fog(a.sky,48,155);
+ const ground=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-.1,0));world.createCollider(RAPIER.ColliderDesc.cuboid(50,.1,50).setFriction(a.friction),ground);addArenaBody(ground);
+ const floor=meshBox(scene,100,.2,100,a.floor,0,-.1,0,.96,.02);floor.receiveShadow=true;arenaMeshes.push(floor);addSurfaceZone(-49,49,-49,49,a.friction,'OPEN TERRAIN');
+ for(const x of [-49,49])staticBox(new THREE.Vector3(.8,3,100),new THREE.Vector3(x,1.5,0),a.wall,.84);for(const z of [-49,49])staticBox(new THREE.Vector3(100,3,.8),new THREE.Vector3(0,1.5,z),a.wall,.84);
+ if(a.id==='industrial'){
+  addRoad([new THREE.Vector3(-4,.03,45),new THREE.Vector3(-4,.03,25),new THREE.Vector3(3,.03,10),new THREE.Vector3(3,.03,-12),new THREE.Vector3(0,.03,-42)],12,0x353d44,.96,'CONCRETE ASPHALT');addRoad([new THREE.Vector3(-40,.03,-4),new THREE.Vector3(-20,.03,-4),new THREE.Vector3(4,.03,-4),new THREE.Vector3(28,.03,-4),new THREE.Vector3(44,.03,-4)],10,0x4a5156,.9,'ASPHALT');
+  for(const x of [-28,-18,18,28]){orientedStaticBox(new THREE.Vector3(1,8,1),new THREE.Vector3(x,4,-27),0x555e64);orientedStaticBox(new THREE.Vector3(1,8,1),new THREE.Vector3(x+7,4,-27),0x555e64);orientedStaticBox(new THREE.Vector3(8,1,1),new THREE.Vector3(x+3.5,8,-27),0x68747b);}
+  for(let i=0;i<8;i++){const x=-34+(i%4)*22,z=13-Math.floor(i/4)*23;rigidBox(new THREE.Vector3(4.8,2.2,2.5),new THREE.Vector3(x,1.1,z),i%2?0xb15b37:0x536d7d,.9,0,true);spawnBarrel(x+4,z+2,i%2?0xff773b:0xf0ad45);}for(let i=0;i<9;i++)rigidBox(new THREE.Vector3(2.2,.7,.55),new THREE.Vector3(-12+i*3,.36,-16),0xb9bfc2,.7,0,true);
+ }else if(a.id==='desert'){
+  addSurfaceZone(-48,48,-48,48,.48,'SAND');addRoad([new THREE.Vector3(-42,.12,28),new THREE.Vector3(-26,.12,16),new THREE.Vector3(-8,.18,19),new THREE.Vector3(10,.26,8),new THREE.Vector3(24,.35,-6),new THREE.Vector3(40,.25,-27)],8,0x98724b,.55,'PACKED DIRT');for(let i=0;i<22;i++){const x=-42+(i*17%84),z=-39+(i*29%78),sz=2.2+(i%4)*.8;addRock(x,z,sz,i%2?0xb78a58:0x856043);}const dunes:[number,number,number][]=[[-28,-18,9],[22,26,11],[33,-4,8],[-6,-34,10]];for(const [x,z,r] of dunes){const dune=new THREE.Mesh(new THREE.DodecahedronGeometry(r,1),mat(0xc49a67,.98));dune.position.set(x,r*.22,z);dune.scale.y=.28;scene.add(dune);arenaMeshes.push(dune);}for(let i=0;i<10;i++)spawnBarrel(-32+i*7,4+(i%2)*2,0x9f5131);orientedStaticBox(new THREE.Vector3(12,.7,8),new THREE.Vector3(-26,.36,30),0xa77c50,.55);orientedStaticBox(new THREE.Vector3(10,.7,7),new THREE.Vector3(24,.36,-26),0xa77c50,.55,.4);
+ }else if(a.id==='ice'){
+  addSurfaceZone(-48,48,-48,48,.13,'BLACK ICE');addRoad([new THREE.Vector3(-40,.05,34),new THREE.Vector3(-24,.05,18),new THREE.Vector3(-8,.05,10),new THREE.Vector3(8,.05,-2),new THREE.Vector3(24,.05,-18),new THREE.Vector3(39,.05,-37)],10,0xd7eaf1,.14,'ICE');for(const x of [-39,-28,28,39])orientedStaticBox(new THREE.Vector3(1.8,1.3,17),new THREE.Vector3(x,.65,-4),0xe5f4f8,.18);for(let i=0;i<18;i++){const x=-36+(i*13%72),z=-36+(i*23%72);rigidBox(new THREE.Vector3(1.6,.8,1.6),new THREE.Vector3(x,.4,z),i%2?0xc9e6f0:0x9ebdce,.35,0,true);}for(let i=0;i<12;i++)spawnBarrel(-33+i*6,-7+(i%2)*4,i%2?0xd84e3c:0xf0f1ed);
+ }else if(a.id==='coastal'){
+  addSurfaceZone(-48,-28,-48,48,.16,'SHALLOW WATER');addSurfaceZone(24,48,-48,48,.28,'BEACH SAND');const water=meshBox(scene,26,.08,96,0x287b9c,-37,-.04,0,.22,.22);arenaMeshes.push(water);const beach=meshBox(scene,19,.06,96,0xc9b47e,32,-.02,0,.95,.02);arenaMeshes.push(beach);addRoad([new THREE.Vector3(-20,.08,45),new THREE.Vector3(-12,.08,30),new THREE.Vector3(4,.08,20),new THREE.Vector3(19,.15,5),new THREE.Vector3(11,.22,-10),new THREE.Vector3(-4,.3,-23),new THREE.Vector3(6,.18,-40)],8,0x3c4b51,.86,'COASTAL ASPHALT');for(let i=0;i<12;i++)addPalm(27+(i%3)*5,-40+Math.floor(i/3)*20);for(let i=0;i<8;i++)orientedStaticBox(new THREE.Vector3(.4,1.1,6),new THREE.Vector3(16,.55,-28+i*8),0xb8c4c9,.85);
+ }else if(a.id==='mountain'){
+  addSurfaceZone(-48,48,-48,48,.68,'GRAVEL SHOULDER');addRoad([new THREE.Vector3(-42,.15,42),new THREE.Vector3(-28,.25,30),new THREE.Vector3(-34,.55,14),new THREE.Vector3(-18,1,2),new THREE.Vector3(0,1.6,-7),new THREE.Vector3(18,2.1,-20),new THREE.Vector3(32,2.8,-38)],8,0x454e51,.78,'MOUNTAIN ASPHALT');for(let i=0;i<16;i++){const x=-44+(i*23%88),z=-44+(i*31%88);addRock(x,z,2.2+(i%3)*.6,i%2?0x747b77:0x8a8e88);}for(let i=0;i<10;i++)addTree(-42+i*9,-28+(i%3)*8,true);
+ }else if(a.id==='city'){
+  addRoad([new THREE.Vector3(-46,.05,0),new THREE.Vector3(-24,.05,0),new THREE.Vector3(0,.05,0),new THREE.Vector3(24,.05,0),new THREE.Vector3(46,.05,0)],13,0x353d44,.92,'CITY ASPHALT');addRoad([new THREE.Vector3(0,.05,46),new THREE.Vector3(0,.05,24),new THREE.Vector3(0,.05,0),new THREE.Vector3(0,.05,-24),new THREE.Vector3(0,.05,-46)],12,0x3d454c,.92,'CITY ASPHALT');for(const x of [-38,-27,27,38])for(const z of [-36,-18,18,36]){const h=8+((Math.abs(x+z)*7)%13),w=5+(Math.abs(x-z)%4);staticBox(new THREE.Vector3(w,h,7),new THREE.Vector3(x,h/2,z),0x344a5b,.9);}for(let i=0;i<12;i++)spawnBarrel(-30+(i*13%60),-28+(i*19%56),0xe5bc4e);
+ }else if(a.id==='forest'){
+  addSurfaceZone(-48,48,-48,48,.56,'MUD & GRAVEL');addRoad([new THREE.Vector3(-42,.06,38),new THREE.Vector3(-26,.06,20),new THREE.Vector3(-10,.08,26),new THREE.Vector3(4,.12,8),new THREE.Vector3(20,.06,-4),new THREE.Vector3(34,.1,-24),new THREE.Vector3(42,.1,-40)],7,0x66543c,.58,'DIRT TRACK');for(let i=0;i<34;i++){const x=-44+(i*17%88),z=-44+(i*29%88);if(Math.abs(x)<11&&Math.abs(z)<13)continue;addTree(x,z,i%4!==0);}for(let i=0;i<14;i++)addRock(-40+(i*19%80),-42+(i*23%84),1.5+(i%3)*.3,0x777365);
+ }else if(a.id==='neon'){
+  for(let i=-8;i<=8;i++){const x=i*5,l1=meshBox(scene,.06,.018,98,0x5e58bd,x,.015,0,.2,.4),l2=meshBox(scene,98,.018,.06,0x5e58bd,0,.016,x,.2,.4);arenaMeshes.push(l1,l2);}addRoad([new THREE.Vector3(-42,.04,34),new THREE.Vector3(-20,.04,34),new THREE.Vector3(-20,.04,8),new THREE.Vector3(20,.04,8),new THREE.Vector3(20,.04,-24),new THREE.Vector3(40,.04,-24)],9,0x242545,.76,'NEON CIRCUIT');for(let i=0;i<18;i++){const x=-40+(i*13%80),z=-40+(i*23%80),light=meshBox(scene,1.4,4+(i%3),1.4,0x675be3,x,2+(i%3)*.5,z,.24,.32);arenaMeshes.push(light);}
+ }
+ const spawn=getArenaSpawn(),forward=new THREE.Vector3(0,0,-1).applyAxisAngle(new THREE.Vector3(0,1,0),spawn.yaw),crash=new THREE.Vector3(spawn.x,0,spawn.z).addScaledVector(forward,14);rigidBox(new THREE.Vector3(3.8,1.7,1.2),new THREE.Vector3(crash.x,.85,crash.z),a.wall,1,0,true);spawnBarrel(crash.x-4,crash.z-1,0xff844b);spawnBarrel(crash.x+4,crash.z-1,0xff844b);
+ const label=meshBox(scene,6.2,.02,1.08,a.accent,0,.04,-1,.8,.1);arenaMeshes.push(label);
+ $('game').dataset.mapId=a.id;$('game').dataset.surfaceZoneCount=String(surfaceZones.length);resetCarOnly();publishQAPhysicsTelemetry();
+}
+function resetCarOnly(){
+ fixedAccumulator=0;steering=0;throttle=0;brake=0;handbrake=0;replayUntil=0;replayStarted=0;launched=false;impactHandled=false;resultShown=false;elapsed=0;scoreTimer=-1;impactValue=0;pendingImpactSpeed=0;lastApproachSpeed=0;slowMotion=1;shake=0;
+ removeCar();const d=cars[selectedCar],spawn=getArenaSpawn(),desc=RAPIER.RigidBodyDesc.dynamic().setTranslation(spawn.x,spawn.y,spawn.z).setRotation({x:0,y:Math.sin(spawn.yaw/2),z:0,w:Math.cos(spawn.yaw/2)}).setLinearDamping(.035).setAngularDamping(.32).enabledRotations(true,true,true);
+ carBody=world.createRigidBody(desc);carColliderHandles=new Set<number>();const halfZ=d.length*.48,halfX=d.width*.48,colliders=[];
+ carCollider=world.createCollider(RAPIER.ColliderDesc.cuboid(halfX,.52,halfZ).setMass(d.mass*.72).setFriction(d.grip).setRestitution(.08),carBody);colliders.push(carCollider);
+ colliders.push(world.createCollider(RAPIER.ColliderDesc.cuboid(halfX*.78,.34,halfZ*.29).setTranslation(0,.76,-.02).setDensity(d.mass*.00022).setFriction(d.grip).setRestitution(.06),carBody));
+ colliders.push(world.createCollider(RAPIER.ColliderDesc.cuboid(halfX*1.04,.13,.12).setTranslation(0,-.24,-halfZ*1.02).setDensity(d.mass*.00012).setFriction(d.grip).setRestitution(.12),carBody));
+ colliders.push(world.createCollider(RAPIER.ColliderDesc.cuboid(halfX*1.02,.13,.12).setTranslation(0,-.24,halfZ*1.02).setDensity(d.mass*.0001).setFriction(d.grip).setRestitution(.1),carBody));
+ for(const c of colliders){c.setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS);carColliderHandles.add(c.handle);}
+ carModel=buildCar(d);$('game').classList.remove('is-driving');$('launch').textContent='START DRIVE';$('impact').classList.remove('show');$('result').classList.remove('show');$('objective').innerHTML='<i></i><span>FREE DRIVE</span> '+arenas[selectedArena].name+' · EXPLORE / DRIFT / CRASH';$('speed-value').textContent='0';$('surface-value').textContent=surfaceAt(spawn.x,spawn.z).label;
 }
 function rebuildTest() { buildArena(); updateUI(); toast('TEST RESET · '+arenas[selectedArena].name); }
 function updateUI() {
@@ -437,14 +446,7 @@ async function copyCrashReport() {
   status.textContent=copied?'COPIED · PASTE THIS REPORT INTO CHATGPT':'COPY FAILED · PLEASE SHARE THE RESULT DETAILS MANUALLY';
  }
 }
-function launch() {
- if(launched||resultShown)return;
- resetImpactRandomForRun();
- launched=true;elapsed=0;launchStartedAt=performance.now();$('game').classList.add('is-driving');sendPlatformMessage('level_started');const d=cars[selectedCar],power=launchPower/100;
- carBody.applyImpulse({x:0,y:0,z:-(d.mass*(5.2+power*8.5)*d.power)},true);
- carBody.applyTorqueImpulse({x:(impactRandom()-.5)*d.mass*.0012,y:0,z:(impactRandom()-.5)*d.mass*.0012},true);
- playTone(150,.18,'sawtooth',.06);toast('TEST INITIATED · '+d.name+' · '+launchPower+'% POWER');
-}
+function launch(){if(launched||resultShown)return;resetImpactRandomForRun();launched=true;elapsed=0;launchStartedAt=performance.now();$('game').classList.add('is-driving');$('launch').textContent='ENGINE ON';sendPlatformMessage('level_started');playTone(150,.12,'sawtooth',.035);toast('ENGINE ON · W / ↑ GAS · S / ↓ BRAKE · SPACE DRIFT');}
 function detachParts(speed:number) {
  if(speed<8)return;
  for(const part of carModel.parts) {
@@ -516,16 +518,26 @@ function spawnImpactBurst(speed:number) {
  // colliders that can disturb scored targets or inflate the physics world.
  $('game').dataset.impactParticleCount=String(count);
 }
+function deformM4Front(speed:number){
+ if(!carModel||carModel.def.kind!=='sport'||!m4BodyShells.length)return;const crush=THREE.MathUtils.clamp((speed-5)/34,.1,.72);carModel.root.updateMatrixWorld(true);
+ for(const mesh of m4BodyShells){const attr=mesh.geometry.getAttribute('position') as THREE.BufferAttribute,rest=mesh.userData.m4RestPositions as Float32Array|undefined;if(!rest)continue;mesh.updateWorldMatrix(true,false);const original=new THREE.Vector3(),worldPoint=new THREE.Vector3();
+  for(let i=0;i<attr.count;i++){original.fromArray(rest,i*3);worldPoint.copy(original).applyMatrix4(mesh.matrixWorld);const carLocal=carModel.root.worldToLocal(worldPoint),front=THREE.MathUtils.clamp((-carLocal.z-1.05)/1.75,0,1);if(front>0){const w=front*front;carLocal.z+=crush*.9*w;carLocal.y-=crush*.28*w;worldPoint.copy(carModel.root.localToWorld(carLocal));const local=mesh.worldToLocal(worldPoint);attr.setXYZ(i,local.x,local.y,local.z);}else attr.setXYZ(i,original.x,original.y,original.z);}
+  attr.needsUpdate=true;mesh.geometry.computeVertexNormals();mesh.geometry.computeBoundingSphere();
+ }
+ if(m4EngineBay){m4EngineBay.visible=true;m4EngineBay.position.z=-1.58+crush*.22;m4EngineBay.scale.set(1,1-crush*.24,1-crush*.34);}
+ $('game').dataset.m4VisualCompression=crush.toFixed(3);
+}
 function registerImpact(speed:number) {
  if(impactHandled)return;
  // Commit the result timer and score input before optional visual/audio effects.
  // A cosmetic debris error must never prevent a crash from resolving.
  impactHandled=true;
  pendingImpactSpeed=Math.max(speed,lastApproachSpeed);
+ replayStarted=performance.now();replayUntil=replayStarted+2700;scoreTimer=2.7;resultDueAt=replayUntil;
  try { kickTargetWall(pendingImpactSpeed); } catch(error) { console.warn('Impact impulse assist skipped:',error); }
  impactValue=0;
- scoreTimer=.85;resultDueAt=performance.now()+850;
- slowMotion=.27;
+ slowMotion=.34;
+ try{deformM4Front(pendingImpactSpeed);}catch(error){console.warn('M4 visual crumple approximation skipped:',error);}
  shake=Math.min(1.2,speed/26);
  impactFlash=.65;
  let destruction=0;
@@ -543,7 +555,7 @@ function registerImpact(speed:number) {
  toast('IMPACT DETECTED · '+destruction+' OBJECTS DISPLACED');
 }
 function finishResult() {
- if(resultShown)return;resultShown=true;launched=false;slowMotion=1;
+ if(resultShown)return;resultShown=true;launched=false;slowMotion=1;throttle=0;brake=0;handbrake=0;steering=0;$('launch').textContent='START DRIVE';
  // Restore selection controls after the run so Change Test remains usable on touch screens.
  $('game').classList.remove('is-driving');
  const destruction=countDestroyed();
@@ -560,87 +572,43 @@ function finishResult() {
  $('result-copy').textContent='RANK '+grade+' · '+destruction+' objects moved. '+(impactValue>previousBest?'NEW BEST IMPACT!':'Try another vehicle or arena to beat your score.');$('game').dataset.destroyed=String(destruction);$('game').dataset.impactGrade=grade;
  $('result').classList.add('show');carBody.setLinvel({x:0,y:0,z:0},true);carBody.setAngvel({x:0,y:0,z:0},true);
 }
-function updatePhysics(dt:number) {
+function updatePhysics(dt:number){
  if(!world)return;
- const timeScale=slowMotion;
- if(launched&&!impactHandled) { const av=carBody.linvel(); lastApproachSpeed=Math.hypot(av.x,av.y,av.z); }
- fixedAccumulator+=dt*timeScale;
- const step=1/60;
- let iterations=0;
- while(fixedAccumulator>=step&&iterations<5) {
-  world.timestep=step;world.step();fixedAccumulator-=step;iterations++;
+ if(launched&&!impactHandled){
+  const d=cars[selectedCar],p0=carBody.translation(),v0=carBody.linvel(),r0=carBody.rotation(),q=new THREE.Quaternion(r0.x,r0.y,r0.z,r0.w),forward=new THREE.Vector3(0,0,-1).applyQuaternion(q).setY(0).normalize(),right=new THREE.Vector3(1,0,0).applyQuaternion(q).setY(0).normalize();
+  const surface=surfaceAt(p0.x,p0.z),grip=THREE.MathUtils.clamp(surface.friction*d.grip,.06,1.25),velocity=new THREE.Vector3(v0.x,v0.y,v0.z),forwardSpeed=velocity.dot(forward),lateralSpeed=velocity.dot(right);currentSurface=surface.label;carCollider.setFriction(grip);
+  if(throttle>0){const f=d.mass*8.8*d.power*(launchPower/100)*throttle*dt;carBody.applyImpulse({x:forward.x*f,y:0,z:forward.z*f},true);}
+  if(brake>0){const f=d.mass*(Math.abs(forwardSpeed)>.8?18:4.2)*brake*dt*Math.sign(forwardSpeed||1);carBody.applyImpulse({x:-forward.x*f,y:0,z:-forward.z*f},true);}
+  const sideImpulse=-lateralSpeed*d.mass*(handbrake>0?.38:grip*7.2)*dt;carBody.applyImpulse({x:right.x*sideImpulse,y:0,z:right.z*sideImpulse},true);
+  const angular=carBody.angvel(),steer=-steering*THREE.MathUtils.clamp(Math.abs(forwardSpeed)/7,0,1)*(handbrake>0?1.55:.72);carBody.setAngvel({x:angular.x,y:THREE.MathUtils.lerp(angular.y,steer,Math.min(1,dt*7)),z:angular.z},true);
+  if(throttle===0&&brake===0){const drag=Math.min(.04,dt*(.08+grip*.055));carBody.setLinvel({x:v0.x*(1-drag),y:v0.y,z:v0.z*(1-drag)},true);}
+  const v=carBody.linvel(),speed=Math.hypot(v.x,v.y,v.z);if(speed>44){const k=44/speed;carBody.setLinvel({x:v.x*k,y:v.y,z:v.z*k},true);}
+  elapsed+=dt;lastApproachSpeed=speed;$('speed-value').textContent=String(Math.round(speed*3.6));$('surface-value').textContent=surface.label;
+  if(p0.y<-7||Math.abs(p0.x)>48||Math.abs(p0.z)>48){resetCarOnly();toast('RESPAWN · OUTSIDE PLAY AREA');}
  }
- if(launched&&!impactHandled) {
-  elapsed+=dt;
-  if(steering!==0) {
-   const v=carBody.linvel();
-   carBody.applyImpulse({x:steering*cars[selectedCar].mass*1.5*dt,y:0,z:0},true);
-   carBody.setLinvel({x:THREE.MathUtils.clamp(v.x+steering*3.2*dt,-7,7),y:v.y,z:v.z},true);
-   carBody.applyTorqueImpulse({x:0,y:-steering*cars[selectedCar].mass*.0006*dt,z:0},true);
-  }
-  const p=carBody.translation(),v=carBody.linvel(),speed=Math.hypot(v.x,v.y,v.z);
-  const hardStop=elapsed>.35&&lastApproachSpeed>5&&speed<lastApproachSpeed*.35;
-  const wallElapsed=(performance.now()-launchStartedAt)/1000;
-  if(p.z < (-7.17 + cars[selectedCar].length*.48) || hardStop || (elapsed>1.8&&speed<3.2) || wallElapsed>4.6) registerImpact(Math.max(speed,lastApproachSpeed));
-  if(elapsed>7.5&&!impactHandled)registerImpact(speed);
-  if(p.y < -5 || Math.abs(p.x)>18) {carBody.setTranslation({x:0,y:.55,z:-7},true);carBody.setLinvel({x:0,y:0,z:0},true);registerImpact(speed);}
- }
- if(scoreTimer>=0) {scoreTimer=Math.max(0,(resultDueAt-performance.now())/1000);if(performance.now()>=resultDueAt)finishResult();}
- for(const d of debris) {
-  if(d.life<999) {d.life-=dt;if(d.life<=0){world.removeRigidBody(d.body);scene.remove(d.mesh);d.mesh.geometry.dispose();continue;}}
-  const p=d.body.translation(),q=d.body.rotation();d.mesh.position.set(p.x,p.y,p.z);d.mesh.quaternion.set(q.x,q.y,q.z,q.w);
- }
+ fixedAccumulator+=dt*slowMotion;const step=1/60;let iterations=0;
+ while(fixedAccumulator>=step&&iterations<5){world.timestep=step;world.step(eventQueue);fixedAccumulator-=step;iterations++;eventQueue.drainCollisionEvents((h1,h2,started)=>{if(!started||!launched||impactHandled||(!carColliderHandles.has(h1)&&!carColliderHandles.has(h2)))return;const v=carBody.linvel(),s=Math.hypot(v.x,v.y,v.z);if(s>5.6)registerImpact(s);});}
+ if(scoreTimer>=0&&performance.now()>=resultDueAt)finishResult();
+ for(const d of debris){if(d.life<999){d.life-=dt;if(d.life<=0){world.removeRigidBody(d.body);scene.remove(d.mesh);d.mesh.geometry.dispose();continue;}}const p=d.body.translation(),q=d.body.rotation();d.mesh.position.set(p.x,p.y,p.z);d.mesh.quaternion.set(q.x,q.y,q.z,q.w);}
  debris=debris.filter(d=>d.life>0);
- for(const particle of impactParticles) {
-  particle.life-=dt;
-  if(particle.life<=0) {scene.remove(particle.mesh);particle.mesh.geometry.dispose();continue;}
-  particle.velocity.y-=9.81*.55*dt;
-  particle.mesh.position.addScaledVector(particle.velocity,dt);
-  particle.mesh.rotation.x+=particle.spin.x*dt;
-  particle.mesh.rotation.y+=particle.spin.y*dt;
-  particle.mesh.rotation.z+=particle.spin.z*dt;
-  const fade=particle.life/particle.maxLife;
-  particle.mesh.scale.setScalar(Math.max(.05,fade));
- }
- impactParticles=impactParticles.filter(particle=>particle.life>0);
- const p=carBody.translation(),q=carBody.rotation();
- carModel.root.position.set(p.x,p.y,p.z);carModel.root.quaternion.set(q.x,q.y,q.z,q.w);
- const runtimeGame=$('game');runtimeGame.dataset.launched=String(launched);runtimeGame.dataset.carZ=p.z.toFixed(2);runtimeGame.dataset.carSpeed=Math.hypot(carBody.linvel().x,carBody.linvel().y,carBody.linvel().z).toFixed(2);runtimeGame.dataset.impactHandled=String(impactHandled);runtimeGame.dataset.resultShown=String(resultShown);runtimeGame.dataset.carX=p.x.toFixed(2);runtimeGame.dataset.carY=p.y.toFixed(2);runtimeGame.dataset.lastApproach=lastApproachSpeed.toFixed(2);runtimeGame.dataset.elapsed=elapsed.toFixed(2);runtimeGame.dataset.wallElapsed=((performance.now()-launchStartedAt)/1000).toFixed(2);runtimeGame.dataset.resultWait=((resultDueAt-performance.now())/1000).toFixed(2);
- const vel=carBody.linvel(),speed=Math.hypot(vel.x,vel.y,vel.z);
- for(const wheel of carModel.wheels)wheel.rotation.x+=speed*dt*1.1;
- if(slowMotion<1){slowMotion=Math.min(1,slowMotion+dt*1.5);}
- if(shake>0)shake=Math.max(0,shake-dt*1.9);
- if(impactFlash>0)impactFlash=Math.max(0,impactFlash-dt*1.8);
+ for(const particle of impactParticles){particle.life-=dt;if(particle.life<=0){scene.remove(particle.mesh);particle.mesh.geometry.dispose();continue;}particle.velocity.y-=9.81*.55*dt;particle.mesh.position.addScaledVector(particle.velocity,dt);particle.mesh.rotation.x+=particle.spin.x*dt;particle.mesh.rotation.y+=particle.spin.y*dt;particle.mesh.rotation.z+=particle.spin.z*dt;particle.mesh.scale.setScalar(Math.max(.05,particle.life/particle.maxLife));}
+ impactParticles=impactParticles.filter(p=>p.life>0);
+ const p=carBody.translation(),q=carBody.rotation();carModel.root.position.set(p.x,p.y,p.z);carModel.root.quaternion.set(q.x,q.y,q.z,q.w);const game=$('game'),v=carBody.linvel();
+ game.dataset.launched=String(launched);game.dataset.carZ=p.z.toFixed(2);game.dataset.carSpeed=Math.hypot(v.x,v.y,v.z).toFixed(2);game.dataset.impactHandled=String(impactHandled);game.dataset.resultShown=String(resultShown);game.dataset.carX=p.x.toFixed(2);game.dataset.carY=p.y.toFixed(2);game.dataset.elapsed=elapsed.toFixed(2);game.dataset.surface=currentSurface;
+ const speed=Math.hypot(v.x,v.y,v.z);for(const wheel of carModel.wheels)wheel.rotation.x+=speed*dt*1.1;if(slowMotion<1)slowMotion=Math.min(1,slowMotion+dt*1.4);if(shake>0)shake=Math.max(0,shake-dt*1.9);if(impactFlash>0)impactFlash=Math.max(0,impactFlash-dt*1.8);
 }
-function initUI() {
- renderSelectors();updateUI();
- $('power').addEventListener('input',e=>{launchPower=Number((e.target as HTMLInputElement).value);$('power-value').textContent=launchPower+'%';});
- $('launch').addEventListener('click',launch);
- $('reset').addEventListener('click',rebuildTest);
- $('start').addEventListener('click',()=>{$('welcome').classList.add('hidden');playTone(440,.12);});
- $('again').addEventListener('click',async()=>{$('result').classList.remove('show');await showInterstitialAtBreak();rebuildTest();});
- $('change').addEventListener('click',()=>{$('result').classList.remove('show');$('welcome').classList.add('hidden');});
- $('sound').addEventListener('click',()=>{soundOn=!soundOn;$('sound').textContent=soundOn?'♫ SOUND ON':'♪ SOUND OFF';if(soundOn)playTone(520,.1);});
- $('copy-report').addEventListener('click',()=>{void copyCrashReport();});
-
- const press=(id:string,dir:number)=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();steering=dir;});b.addEventListener('pointerup',()=>{if(steering===dir)steering=0;});b.addEventListener('pointerleave',()=>{if(steering===dir)steering=0;});b.addEventListener('pointercancel',()=>{if(steering===dir)steering=0;});b.addEventListener('lostpointercapture',()=>{if(steering===dir)steering=0;});};
- press('left-steer',-1);press('right-steer',1);
- window.addEventListener('keydown',e=>{
-  const target=e.target as HTMLElement|null;
-  if(target && (target.tagName==='INPUT'||target.tagName==='TEXTAREA'||target.isContentEditable))return;
-  if(['Space','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
-  if(e.code==='Space'||e.code==='KeyW')launch();
-  if(e.code==='KeyR')rebuildTest();
-  if(e.code==='ArrowLeft'||e.code==='KeyA')steering=-1;
-  if(e.code==='ArrowRight'||e.code==='KeyD')steering=1;
+function initUI(){
+ renderSelectors();updateUI();$('power').addEventListener('input',e=>{launchPower=Number((e.target as HTMLInputElement).value);$('power-value').textContent=launchPower+'%';});
+ $('launch').addEventListener('click',launch);$('reset').addEventListener('click',rebuildTest);$('start').addEventListener('click',()=>{$('welcome').classList.add('hidden');playTone(440,.12);});
+ $('again').addEventListener('click',async()=>{$('result').classList.remove('show');await showInterstitialAtBreak();rebuildTest();});$('change').addEventListener('click',()=>{$('result').classList.remove('show');$('welcome').classList.add('hidden');});
+ $('sound').addEventListener('click',()=>{soundOn=!soundOn;$('sound').textContent=soundOn?'♫ SOUND ON':'♪ SOUND OFF';if(soundOn)playTone(520,.1);});$('copy-report').addEventListener('click',()=>{void copyCrashReport();});
+ const hold=(id:string,set:(v:number)=>void,value:number,startDrive=true)=>{const b=$(id),stop=()=>{set(0);b.classList.remove('active');};b.addEventListener('pointerdown',e=>{e.preventDefault();if(startDrive&&!launched)launch();set(value);b.classList.add('active');});for(const name of ['pointerup','pointerleave','pointercancel','lostpointercapture'])b.addEventListener(name,stop);};
+ hold('left-steer',v=>steering=v,-1,false);hold('right-steer',v=>steering=v,1,false);hold('throttle-control',v=>throttle=v,1);hold('brake-control',v=>brake=v,1);hold('handbrake-control',v=>handbrake=v,1);
+ window.addEventListener('keydown',e=>{const t=e.target as HTMLElement|null;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable))return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();if(e.repeat)return;
+  if(e.code==='KeyW'||e.code==='ArrowUp'){launch();throttle=1;}if(e.code==='KeyS'||e.code==='ArrowDown'){launch();brake=1;}if(e.code==='KeyA'||e.code==='ArrowLeft')steering=-1;if(e.code==='KeyD'||e.code==='ArrowRight')steering=1;if(e.code==='Space'||e.code==='ShiftLeft'||e.code==='ShiftRight'){launch();handbrake=1;}if(e.code==='KeyR')rebuildTest();
  });
- window.addEventListener('keyup',e=>{
-  const target=e.target as HTMLElement|null;
-  if(target && (target.tagName==='INPUT'||target.tagName==='TEXTAREA'||target.isContentEditable))return;
-  if(['ArrowLeft','KeyA','ArrowRight','KeyD'].includes(e.code))steering=0;
- });
- try {credits=Number(localStorage.getItem('ctl-credits'))||credits;best=Number(localStorage.getItem('ctl-best'))||best;}catch{}
- $('credits').textContent=credits.toLocaleString();$('best').textContent=best.toLocaleString();
+ window.addEventListener('keyup',e=>{if(e.code==='KeyW'||e.code==='ArrowUp')throttle=0;if(e.code==='KeyS'||e.code==='ArrowDown')brake=0;if(['KeyA','ArrowLeft','KeyD','ArrowRight'].includes(e.code))steering=0;if(['Space','ShiftLeft','ShiftRight'].includes(e.code))handbrake=0;});
+ try{credits=Number(localStorage.getItem('ctl-credits'))||credits;best=Number(localStorage.getItem('ctl-best'))||best;}catch{}$('credits').textContent=credits.toLocaleString();$('best').textContent=best.toLocaleString();
 }
 function initThree() {
  scene=new THREE.Scene();scene.background=new THREE.Color(0x111b29);scene.fog=new THREE.Fog(0x111b29,32,100);
@@ -671,10 +639,7 @@ function frame(now:number) {
  updatePhysics(dt);
  const p=carModel.root.position;
  const speedNow=carBody?Math.hypot(carBody.linvel().x,carBody.linvel().y,carBody.linvel().z):0;
- const desired=new THREE.Vector3(p.x+10.5+steering*.55,p.y+7.3,p.z+12.5+Math.min(1.6,speedNow*.04));
- camera.position.lerp(desired,1-Math.pow(.001,dt));
- const targetFov=44+Math.min(6,speedNow*.2);camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,3.5,dt);camera.updateProjectionMatrix();
- camera.lookAt(p.x*.25,.95,p.z-3.7);
+ if(impactHandled&&now<replayUntil){const front=(now-replayStarted)/(replayUntil-replayStarted)<.5,forward=new THREE.Vector3(0,0,-1).applyQuaternion(carModel.root.quaternion),shot=p.clone().addScaledVector(forward,front?7.5:-8.5);shot.y+=front?2.3:3;camera.position.lerp(shot,1-Math.pow(.001,dt));camera.fov=THREE.MathUtils.damp(camera.fov,front?40:43,4,dt);camera.updateProjectionMatrix();camera.lookAt(p.x,p.y+.55,p.z);$('objective').innerHTML='<i></i><span>CRASH REPLAY</span> '+(front?'FRONT IMPACT VIEW':'REAR IMPACT VIEW');}else{const desired=new THREE.Vector3(p.x+10.5+steering*.55,p.y+7.3,p.z+12.5+Math.min(1.6,speedNow*.04));camera.position.lerp(desired,1-Math.pow(.001,dt));const targetFov=44+Math.min(6,speedNow*.2);camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,3.5,dt);camera.updateProjectionMatrix();camera.lookAt(p.x*.25,.95,p.z-3.7);}
  if(shake>0){camera.position.x+=(Math.random()-.5)*shake*.3;camera.position.y+=(Math.random()-.5)*shake*.23;}
  if(impactFlash>0)renderer.toneMappingExposure=1.1+impactFlash*.3;else renderer.toneMappingExposure=1.1;
  renderer.render(scene,camera);
@@ -780,11 +745,11 @@ async function initializePlatformBridge() {
  $('welcome-hint').textContent=touchDevice?'Use the on-screen arrows to steer and tap LAUNCH.':'Use A / D or arrow keys to steer. Press Space to launch.';
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame();else if(!bridgeReady||!bridge.platform.isPaused)resumeGame();});
-document.addEventListener('contextmenu',event=>event.preventDefault());
+document.addEventListener('contextmenu',event=>event.preventDefault());window.addEventListener('pagehide',()=>{try{eventQueue?.free();}catch{}});
 
 async function start() {
  await RAPIER.init();
- world=new RAPIER.World({x:0,y:-9.81,z:0});
+ world=new RAPIER.World({x:0,y:-9.81,z:0});eventQueue=new RAPIER.EventQueue(true);
  world.integrationParameters.numSolverIterations=6;
  initThree();
  initUI();
