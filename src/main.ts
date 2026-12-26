@@ -507,6 +507,7 @@ function frame(now:number) {
   // Rapier set sizes expose live physics allocations for QA reset-soak assertions.
   game.dataset.physicsBodies=String(world.bodies.len());
   game.dataset.physicsColliders=String(world.colliders.len());
+  game.dataset.qaSample=String(qaFrame);
  }
 }
 
