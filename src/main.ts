@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import bridge from '@playgama/bridge';
 import { EVENT_NAME, INTERSTITIAL_STATE } from '@playgama/bridge/constants';
@@ -15,7 +17,7 @@ type CarModel = { root:THREE.Group; wheels:THREE.Group[]; parts:LoosePart[]; def
 
 const cars:CarDef[] = [
  {id:'hatch',name:'CITY HATCH',kind:'hatch',color:0xf0523c,mass:1050,power:1.0,grip:1.0,width:1.75,length:3.35,wheel:.35},
- {id:'coupe',name:'SPORT COUPE',kind:'sport',color:0x3c9cf4,mass:980,power:1.48,grip:1.13,width:1.86,length:3.7,wheel:.34},
+ {id:'coupe',name:'BMW M4 COMPETITION',kind:'sport',color:0x128fd0,mass:1725,power:1.48,grip:1.13,width:1.90,length:4.79,wheel:.36},
  {id:'muscle',name:'MUSCLE V8',kind:'muscle',color:0xffb52e,mass:1480,power:1.28,grip:.91,width:2.0,length:4.05,wheel:.38},
  {id:'buggy',name:'RALLY BUGGY',kind:'buggy',color:0x7bd56c,mass:900,power:1.15,grip:1.35,width:1.95,length:3.25,wheel:.43},
  {id:'van',name:'DELIVERY VAN',kind:'van',color:0xa58af2,mass:1760,power:.87,grip:.9,width:2.0,length:4.0,wheel:.37},
@@ -49,7 +51,7 @@ app.innerHTML =
 '</main>';
 
 const $ = <T extends HTMLElement = HTMLElement>(id:string) => document.getElementById(id) as T;
-let selectedCar = 0, selectedArena = 0, launchPower = 85, credits = 1250, best = 0, soundOn = true;
+let selectedCar = 1, selectedArena = 0, launchPower = 85, credits = 1250, best = 0, soundOn = true;
 let world:RAPIER.World, carBody:RAPIER.RigidBody, carCollider:RAPIER.Collider;
 let scene:THREE.Scene, camera:THREE.PerspectiveCamera, renderer:THREE.WebGLRenderer;
 let carModel:CarModel, targets:Target[] = [], arenaBodies:RAPIER.RigidBody[] = [], arenaMeshes:THREE.Object3D[] = [], debris:Debris[] = [];
@@ -60,6 +62,16 @@ let bridgeReady=false, platformPaused=false, platformAudioEnabled=true, animatio
 let pendingAdResolve:(()=>void)|null=null;
 let fixedAccumulator = 0, lastTime = 0, shake = 0, launchStartedAt = 0, resultDueAt = 0;
 const materialCache = new Map<string,THREE.MeshStandardMaterial>();
+const M4_MODEL_URL='/models/bmw-m4.web.glb';
+const m4Loader=new GLTFLoader();
+m4Loader.setMeshoptDecoder(MeshoptDecoder);
+let m4AssetPromise:Promise<THREE.Group>|null=null;
+function loadM4Asset() {
+ if(!m4AssetPromise) {
+  m4AssetPromise=m4Loader.loadAsync(M4_MODEL_URL).then(gltf=>gltf.scene).catch(error=>{m4AssetPromise=null;throw error;});
+ }
+ return m4AssetPromise;
+}
 const clock = new THREE.Clock();
 
 // Deterministic impact impulses are available only to QA runs that supply qaSeed.
@@ -109,65 +121,66 @@ function staticBox(size:THREE.Vector3,pos:THREE.Vector3,color:number,friction=.8
 
 function buildCar(def:CarDef):CarModel {
  const root=new THREE.Group(); scene.add(root);
+ const fallback=new THREE.Group(); root.add(fallback);
  const wheels:THREE.Group[]=[]; const parts:LoosePart[]=[];
  const bodyMat=mat(def.color,.36,.3), glass=mat(0x142a3d,.18,.48), rubber=mat(0x11151b,.92), rim=mat(0x9eabb6,.28,.76), dark=mat(0x252b34,.55,.24);
  const w=def.width,l=def.length, wheel=def.wheel;
  const bodyH=def.kind==='bus'?.95:def.kind==='van'?1.05:def.kind==='monster'?1.0:.72;
- meshBox(root,w,bodyH,l,def.color,0,0,0,.38,.28);
+ meshBox(fallback,w,bodyH,l,def.color,0,0,0,.38,.28);
  // Front fascia, headlights and grille: the car nose faces -Z.
- meshBox(root,w*.8,.18,.15,0x222a33,0,-.18,-l*.49,.64,.2);
+ meshBox(fallback,w*.8,.18,.15,0x222a33,0,-.18,-l*.49,.64,.2);
  for (const side of [-1,1]) {
-  meshBox(root,.32,.12,.045,0xffe7b0,side*w*.34,-.03,-l*.505,.2,.2);
-  meshBox(root,.28,.13,.045,0xff302a,side*w*.34,-.04,l*.505,.2,.2);
+  meshBox(fallback,.32,.12,.045,0xffe7b0,side*w*.34,-.03,-l*.505,.2,.2);
+  meshBox(fallback,.28,.13,.045,0xff302a,side*w*.34,-.04,l*.505,.2,.2);
  }
  const cabinH=def.kind==='bus'?1.15:def.kind==='van'?1.0:def.kind==='monster'?.52:.62;
  const cabinL=def.kind==='bus'?l*.64:def.kind==='van'?l*.5:def.kind==='monster'?l*.38:l*.52;
  const cabinY=bodyH*.48+cabinH*.38;
- const cabin=meshBox(root,w*.78,cabinH,cabinL,0x182d40,0,cabinY,.02,.2,.48);
+ const cabin=meshBox(fallback,w*.78,cabinH,cabinL,0x182d40,0,cabinY,.02,.2,.48);
  if(def.kind==='bus'||def.kind==='van') {
   for(let z=-cabinL*.38;z<=cabinL*.39;z+=.56) {
-   for(const side of [-1,1]) meshBox(root,.025,cabinH*.66,.045,0x88a7b7,side*w*.397,cabinY,z,.28,.3);
+   for(const side of [-1,1]) meshBox(fallback,.025,cabinH*.66,.045,0x88a7b7,side*w*.397,cabinY,z,.28,.3);
   }
-  if(def.kind==='bus') for(let z=-cabinL*.45;z<cabinL*.5;z+=.56) meshBox(root,w*.72,.025,.035,0x6b8799,0,cabinY,z,.3,.2);
+  if(def.kind==='bus') for(let z=-cabinL*.45;z<cabinL*.5;z+=.56) meshBox(fallback,w*.72,.025,.035,0x6b8799,0,cabinY,z,.3,.2);
  } else {
   // Framed windscreen and rear window.
-  meshBox(root,w*.72,.045,.055,def.color,0,cabinY+cabinH*.45,-cabinL*.43,.42,.22);
-  meshBox(root,w*.72,.045,.055,def.color,0,cabinY+cabinH*.45,cabinL*.43,.42,.22);
+  meshBox(fallback,w*.72,.045,.055,def.color,0,cabinY+cabinH*.45,-cabinL*.43,.42,.22);
+  meshBox(fallback,w*.72,.045,.055,def.color,0,cabinY+cabinH*.45,cabinL*.43,.42,.22);
  }
  if(def.kind==='sport'||def.kind==='muscle') {
-  meshBox(root,w*.82,.1,.35,0x1b222c,0,.37,l*.43,.5,.25);
-  meshBox(root,.12,.32,.12,0x262d38,-w*.31,.27,l*.43,.5,.2);
-  meshBox(root,.12,.32,.12,0x262d38,w*.31,.27,l*.43,.5,.2);
+  meshBox(fallback,w*.82,.1,.35,0x1b222c,0,.37,l*.43,.5,.25);
+  meshBox(fallback,.12,.32,.12,0x262d38,-w*.31,.27,l*.43,.5,.2);
+  meshBox(fallback,.12,.32,.12,0x262d38,w*.31,.27,l*.43,.5,.2);
  }
  if(def.kind==='buggy') {
   for(const x of [-1,1]) {
-   const bar=meshBox(root,.075,.95,.075,0x303b43,x*w*.36,.62,-l*.13,.5,.5); bar.rotation.z=x*.12;
-   const roof=meshBox(root,w*.78,.07,.08,0x303b43,0,1.08,-l*.13,.5,.5);
+   const bar=meshBox(fallback,.075,.95,.075,0x303b43,x*w*.36,.62,-l*.13,.5,.5); bar.rotation.z=x*.12;
+   const roof=meshBox(fallback,w*.78,.07,.08,0x303b43,0,1.08,-l*.13,.5,.5);
   }
  }
  if(def.kind==='monster') {
-  meshBox(root,w*1.1,.22,.36,0x343b42,0,-.18,-l*.52,.45,.58);
-  for(const x of [-1,1]) meshBox(root,.22,.7,l*.76,def.color,x*(w*.5+.05),-.15,0,.48,.22);
+  meshBox(fallback,w*1.1,.22,.36,0x343b42,0,-.18,-l*.52,.45,.58);
+  for(const x of [-1,1]) meshBox(fallback,.22,.7,l*.76,def.color,x*(w*.5+.05),-.15,0,.48,.22);
  }
- if(def.kind==='van') meshBox(root,w*.88,.14,.12,0xeeeeef,0,-.1,-l*.52,.3,.35);
+ if(def.kind==='van') meshBox(fallback,w*.88,.14,.12,0xeeeeef,0,-.1,-l*.52,.3,.35);
  if(def.kind==='bus') {
-  meshBox(root,w*.84,.18,.12,0xe5e7e9,0,-.44,-l*.52,.4,.15);
-  meshBox(root,w*.84,.12,.12,0xe5e7e9,0,-.44,l*.52,.4,.15);
+  meshBox(fallback,w*.84,.18,.12,0xe5e7e9,0,-.44,-l*.52,.4,.15);
+  meshBox(fallback,w*.84,.12,.12,0xe5e7e9,0,-.44,l*.52,.4,.15);
  }
  // Distinct lower chassis and side trim.
- meshBox(root,w*.92,.13,l*.82,0x252b34,0,-bodyH*.47,0,.78,.2);
+ meshBox(fallback,w*.92,.13,l*.82,0x252b34,0,-bodyH*.47,0,.78,.2);
  for(const side of [-1,1]) {
-  const rocker=meshBox(root,.08,.18,l*.62,0x29333e,side*w*.48,-.26,0,.58,.25);
+  const rocker=meshBox(fallback,.08,.18,l*.62,0x29333e,side*w*.48,-.26,0,.58,.25);
   void rocker;
  }
  // Separate damage panels are detachable when the first major impact lands.
- const hood=meshBox(root,w*.82,.13,l*.28,def.color,0,.27,-l*.34,.36,.3);
- const bumper=meshBox(root,w*1.04,.17,.22,0x343b44,0,-.25,-l*.54,.55,.24);
- parts.push({mesh:hood,local:hood.position.clone(),label:'HOOD PANEL',detached:false},{mesh:bumper,local:bumper.position.clone(),label:'FRONT BUMPER',detached:false});
+ const hood=meshBox(fallback,w*.82,.13,l*.28,def.color,0,.27,-l*.34,.36,.3);
+ const bumper=meshBox(fallback,w*1.04,.17,.22,0x343b44,0,-.25,-l*.54,.55,.24);
+ if(def.kind!=='sport') parts.push({mesh:hood,local:hood.position.clone(),label:'HOOD PANEL',detached:false},{mesh:bumper,local:bumper.position.clone(),label:'FRONT BUMPER',detached:false});
  // Wheel assemblies. These are visual wheels; chassis and debris are simulated by Rapier rigid bodies.
  const axles=def.kind==='bus'?[-.37,.0,.37]:[-.34,.34];
  for(const zf of axles) for(const side of [-1,1]) {
-  const g=new THREE.Group();g.position.set(side*(w*.49),wheel-.52,zf*l);root.add(g);
+  const g=new THREE.Group();g.position.set(side*(w*.49),wheel-.52,zf*l);fallback.add(g);
   const tire=new THREE.Mesh(new THREE.CylinderGeometry(wheel,wheel,.26,20),rubber);tire.rotation.z=Math.PI/2;tire.castShadow=true;g.add(tire);
   const hub=new THREE.Mesh(new THREE.CylinderGeometry(wheel*.48,wheel*.48,.275,16),rim);hub.rotation.z=Math.PI/2;g.add(hub);
   const hubCore=new THREE.Mesh(new THREE.CylinderGeometry(wheel*.2,wheel*.2,.28,12),dark);hubCore.rotation.z=Math.PI/2;g.add(hubCore);
@@ -175,10 +188,68 @@ function buildCar(def:CarDef):CarModel {
  }
  const rootPos=new THREE.Vector3(0,.52,7);
  root.position.copy(rootPos);
- return {root,wheels,parts,def};
+if(def.kind==='sport') {
+ const game=$('game');
+ game.dataset.carModel='bmw-m4-g82';
+ game.dataset.carModelStatus='loading';
+ void loadM4Asset().then(source=>{
+  if(root.parent!==scene)return;
+  const m4=source.clone(true);
+  m4.position.set(0,0,0);
+  m4.rotation.set(0,Math.PI,0);
+  m4.scale.set(1,1,1);
+  m4.updateMatrixWorld(true);
+  const sourceBounds=new THREE.Box3().setFromObject(m4);
+  const sourceSize=sourceBounds.getSize(new THREE.Vector3());
+  if(sourceSize.x<=0||sourceSize.y<=0||sourceSize.z<=0) throw new Error('BMW M4 model has invalid bounds');
+  m4.scale.set(def.width/sourceSize.x,1.40/sourceSize.y,def.length/sourceSize.z);
+  m4.updateMatrixWorld(true);
+  const fittedBounds=new THREE.Box3().setFromObject(m4);
+  const center=fittedBounds.getCenter(new THREE.Vector3());
+  m4.position.set(-center.x,-.52-fittedBounds.min.y,-center.z);
+  m4.updateMatrixWorld(true);
+  m4.traverse(object=>{
+   if(!(object instanceof THREE.Mesh))return;
+   object.userData.runtimeM4Asset=true;
+   object.geometry=object.geometry.clone();
+   const materials=Array.isArray(object.material)?object.material.map(material=>material.clone()):object.material.clone();
+   object.material=materials;
+   const materialList=Array.isArray(materials)?materials:[materials];
+   if(object.name==='Object_28'||materialList.some(material=>material.name.toLowerCase().includes('livery'))) object.visible=false;
+   for(const material of materialList) {
+    if(material instanceof THREE.MeshStandardMaterial) {
+     if(material.name==='Meshesbody151Mtl') {
+      material.color.setHex(def.color);
+      material.metalness=.76;
+      material.roughness=.2;
+     }
+     if(material.name.toLowerCase().includes('m8rim')) {
+      material.color.setHex(0x171c23);
+      material.metalness=.86;
+      material.roughness=.23;
+     }
+    }
+   }
+   object.castShadow=true;
+   object.receiveShadow=true;
+  });
+  root.add(m4);
+  fallback.visible=false;
+  game.dataset.carModelStatus='loaded';
+ }).catch(error=>{
+  if(root.parent!==scene)return;
+  game.dataset.carModelStatus='fallback';
+  console.warn('BMW M4 model could not load; using procedural fallback.',error);
+ });
+} else {
+ const game=$('game');
+ game.dataset.carModel=def.id;
+ game.dataset.carModelStatus='loaded';
+}
+return {root,wheels,parts,def};
 }
 function removeCar() {
- if(carModel) { scene.remove(carModel.root); carModel.root.traverse(o=>{if(o instanceof THREE.Mesh && o.geometry) o.geometry.dispose();}); }
+ if(carModel) { scene.remove(carModel.root); carModel.root.traverse(o=>{if(o instanceof THREE.Mesh && o.geometry) { o.geometry.dispose(); if(o.userData.runtimeM4Asset) { const materials=Array.isArray(o.material)?o.material:[o.material]; materials.forEach(material=>material.dispose()); } }}); }
  if(carBody && world) world.removeRigidBody(carBody);
 }
 function resetWorldObjects() {

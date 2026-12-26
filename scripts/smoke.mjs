@@ -23,6 +23,9 @@ try {
   const bridgeReady = await page.locator('#game').getAttribute('data-bridge-ready');
   if (bridgeReady !== 'true') { const bridgeError=await page.locator('#game').getAttribute('data-bridge-error'); throw new Error('Playgama Bridge did not initialize in mock mode: '+bridgeError); }
   await page.locator('.pg-loader-overlay').waitFor({ state: 'hidden', timeout: 15000 });
+  await page.waitForSelector('#game[data-car-model="bmw-m4-g82"][data-car-model-status="loaded"]', { timeout: 60000 });
+  const m4AssetResponse = await page.request.get('http://127.0.0.1:4173/models/bmw-m4.web.glb');
+  if (m4AssetResponse.status() !== 200) throw new Error('BMW M4 model asset was not served by the local production build.');
   if (await page.locator('.mobile-steer').isVisible()) throw new Error('Touch steering is visible on a desktop device.');
   await page.locator('#start').click();
   for (let i=0;i<carCount;i++) { await page.locator('[data-car="'+i+'"]').click(); if(!(await page.locator('[data-car="'+i+'"]').getAttribute('class'))?.includes('active')) throw new Error('Vehicle selection failed for index '+i); }
@@ -113,6 +116,7 @@ try {
   if (!(await mobilePage.locator('.mobile-steer').isVisible())) throw new Error('Mobile steering controls are not visible in portrait mode.');
   if (await mobilePage.locator('.help').isVisible()) throw new Error('Desktop keyboard hints should be hidden on touch devices.');
   await mobilePage.locator('#start').click();
+  await mobilePage.locator('[data-car="0"]').click(); // Keep the touch replay assertions on the City Hatch.
   // Physics counts are published synchronously after the initial arena is built.
   // The baseline must not depend on how quickly mobile requestAnimationFrame runs.
   const physicsBaseline = await mobilePage.locator('#game').evaluate(el => ({ bodies:Number(el.dataset.physicsBodies), colliders:Number(el.dataset.physicsColliders) }));
