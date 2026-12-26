@@ -57,7 +57,7 @@ try {
   await page.locator('#launch').click();
   await page.locator('#scene').click({position:{x:520,y:360}});
   const startZ=Number(await page.locator('#game').getAttribute('data-car-z'));await page.keyboard.down('w');
-  try {await page.waitForFunction(()=>document.querySelector('#game')?.dataset.throttle==='1',{timeout:5000});}
+  try {await page.waitForFunction(()=>Number(document.querySelector('#game')?.dataset.throttle)===1,{timeout:5000});}
   catch {const debug=await page.locator('#game').evaluate(e=>({throttle:e.dataset.throttle,launched:e.dataset.launched,focus:document.activeElement?.tagName,activeId:document.activeElement?.id}));throw new Error('W throttle input was not received: '+JSON.stringify(debug));}
   await page.waitForTimeout(6500);await page.keyboard.up('w');
   const endZ=Number(await page.locator('#game').getAttribute('data-car-z'));if(!(endZ<startZ-1))throw new Error('Throttle failed to move the BMW forward before impact. start='+startZ+' end='+endZ);
