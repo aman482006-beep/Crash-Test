@@ -123,11 +123,14 @@ try {
 
   // Verify that a touch user can copy a structured playtest report from the mobile result screen.
   await mobilePage.locator('#copy-report').click();
-  const mobileReport = await mobilePage.evaluate(() => navigator.clipboard.readText());
+  await mobilePage.waitForFunction(() => document.querySelector('#copy-report-status')?.textContent?.includes('COPIED'), { timeout: 5000 });
+  const mobileReport = await Promise.race([
+    mobilePage.evaluate(() => navigator.clipboard.readText()),
+    new Promise((_, reject) => setTimeout(() => reject(new Error('Mobile clipboard read timed out after 4 seconds.')), 4000))
+  ]);
   for (const expected of ['CRASH TEST LAB — PLAYTEST REPORT','Vehicle: CITY HATCH','Arena: CRASH LAB','Launch power: 85%','Device: '+mobileDevice,'Viewport: 390x844','QA seed: 424242']) {
     if (!mobileReport.includes(expected)) throw new Error('Mobile crash report is missing "'+expected+'": '+mobileReport);
   }
-  if (!(await mobilePage.locator('#copy-report-status').innerText()).includes('COPIED')) throw new Error('Mobile copy report action did not show its success status.');
   const impactPhysics = await mobilePage.locator('#game').evaluate(el => ({
     bodies:Number(el.dataset.impactPhysicsBodies),
     colliders:Number(el.dataset.impactPhysicsColliders),

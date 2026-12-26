@@ -340,7 +340,14 @@ async function copyCrashReport() {
  const status=$('copy-report-status');
  try {
   if(!navigator.clipboard?.writeText)throw new Error('Clipboard API unavailable');
-  await navigator.clipboard.writeText(report);
+  // Some embedded/mobile browsers leave clipboard promises pending. Bound the wait,
+  // then fall back to the selection-based copy path instead of hanging the result UI.
+  const writePromise=navigator.clipboard.writeText(report).then(()=>true);
+  const copied=await Promise.race([
+   writePromise,
+   new Promise<boolean>(resolve=>window.setTimeout(()=>resolve(false),1500))
+  ]);
+  if(!copied)throw new Error('Clipboard write timed out');
   status.textContent='COPIED · PASTE THIS REPORT INTO CHATGPT';
  } catch {
   const field=document.createElement('textarea');

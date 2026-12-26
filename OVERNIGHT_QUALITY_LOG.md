@@ -166,3 +166,12 @@
 - **Test evidence:** The preceding full workflow [51934119127](https://github.com/aman482006-beep/Crash-Test/actions/runs/51934119127) passed desktop clipboard contents, seeded score repeatability, mobile replay/resource soak, production build and Playables packaging. This additional mobile clipboard assertion is awaiting a new CI run.
 - **Unresolved risks:** Headless mobile emulation with granted clipboard permissions is not equivalent to testing clipboard permissions on an actual iPhone or Android device. Real-device validation is still required.
 - **Next highest-priority candidate:** After the mobile clipboard test passes, measure unseeded score spread across several runs with the same car/arena/power settings, then use a physical-phone playtest to decide whether variation feels fair.
+
+ 
+## 2026-12-26 16:12 IST — Bound clipboard latency in mobile playtest report
+
+- **Problem found:** The portrait-mobile smoke run for [51934862692](https://github.com/aman482006-beep/Crash-Test/actions/runs/51934862692) remained in the browser test well beyond the normal replay duration, with no fresh Actions status update. The test directly awaited `navigator.clipboard.readText()`, and mobile/embedded clipboard APIs can leave promises pending in headless emulation.
+- **Change made:** Bound clipboard write latency in the game result action to 1.5 seconds, then fall back to the selection-based copy path if the API rejects or stalls. Bound the mobile Playwright clipboard read to four seconds and separately wait for the UI's COPIED state, so a clipboard issue produces an actionable failure instead of hanging CI indefinitely.
+- **Test evidence:** Awaiting CI on this commit. The preceding full workflow [51934119127](https://github.com/aman482006-beep/Crash-Test/actions/runs/51934119127) passed desktop clipboard report contents, seeded score-repeatability, mobile replay/resource soak, production build and Playables packaging. The additional mobile clipboard check has not yet passed.
+- **Unresolved risks:** Playwright mobile emulation is not a physical iOS or Android clipboard test. On real devices, clipboard behaviour still depends on browser security context and OS policy; the fallback needs hands-on validation.
+- **Next highest-priority candidate:** Verify the mobile clipboard assertion with bounded timing. If the browser fallback works, move the stable feedback alias only after CI passes; then gather real phone feedback before altering impact-scoring behaviour.
