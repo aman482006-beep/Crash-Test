@@ -506,3 +506,10 @@
 - Improved the result overlay on short/mobile viewports: it now scrolls vertically, and the result card has a viewport-bounded height with internal scrolling so the copy action cannot be pushed outside a clipped full-screen overlay.
 - Smoke now waits for visibility, scrolls the control into view, and retries with a geometry/visibility diagnostic on failure. Clipboard text-content and success-state assertions remain unchanged.
 - This is a UI reachability correction, not a bypass of the copy action. Full desktop/mobile tests pending.
+
+
+## 2026-12-28 — expose terrain source/cache ownership and replay frame state
+
+- The latest warmed rebuild soak still reported renderer textures 7 → 9, but total renderer counts alone cannot tell whether the +2 are late-loaded shared source maps or leaked arena clones. Added explicit source-cache asset/texture counts and live owned-clone counts at build, reset, and soak snapshots. The +1 renderer texture threshold remains unchanged.
+- The repeatability run reports `impactHandled=true` while the result overlay stays hidden after its timeout. Added replay deadline/remaining time, platform pause state and RAF-active telemetry to the failure details so a stopped render loop can be distinguished from an overdue timer. The 12-second wait and score/destruction limits remain unchanged.
+- Full verification pending.

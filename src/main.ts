@@ -349,6 +349,9 @@ function resetWorldObjects() {
  // canvases are arena-owned. Dispose them centrally rather than relying on a
  // specific mesh flag being set at every creation site. Source-cache textures
  // loaded by loadTerrainTextureAssets() are intentionally retained.
+ $('game').dataset.ownedTerrainTexturesBeforeDispose=String(ownedTerrainTextures.size);
+ $('game').dataset.terrainSourceTexturesBeforeDispose=String([...terrainTextureCache.values()].reduce((n,set)=>n+1+(set.normal?1:0),0));
+ $('game').dataset.terrainSourceAssetsBeforeDispose=String(terrainTextureCache.size);
  for(const texture of ownedTerrainTextures)texture.dispose();
  ownedTerrainTextures.clear();
  $('game').dataset.ownedTerrainTextures='0';
@@ -912,6 +915,7 @@ function buildTerrain(a:ArenaDef){
  const mesh=new THREE.Mesh(geometry,terrainMaterial);
  mesh.receiveShadow=true;mesh.castShadow=false;mesh.userData.runtimeTerrain=true;mesh.userData.runtimeTerrainTexture=true;mesh.userData.terrainAsset=terrainAssetByArena[a.id]??'procedural';scene.add(mesh);arenaMeshes.push(mesh);
  $('game').dataset.terrainTextureAsset=mesh.userData.terrainAsset;
+ $('game').dataset.terrainSourceTextures=String([...terrainTextureCache.values()].reduce((n,set)=>n+1+(set.normal?1:0),0));$('game').dataset.terrainSourceAssets=String(terrainTextureCache.size);$('game').dataset.ownedTerrainTextures=String(ownedTerrainTextures.size);
  $('game').dataset.terrainNormalMapped=String(Boolean(textures.normal));
  const body=world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
  world.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices)).setFriction(a.friction).setRestitution(.02),body);addArenaBody(body);
@@ -1222,7 +1226,7 @@ function updatePhysics(dt:number){
  impactParticles=impactParticles.filter(p=>p.life>0);
  const p=carBody.translation(),q=carBody.rotation();carModel.root.position.set(p.x,p.y,p.z);carModel.root.quaternion.set(q.x,q.y,q.z,q.w);const game=$('game'),v=carBody.linvel();
  game.dataset.throttle=throttle.toFixed(1);game.dataset.brake=brake.toFixed(1);game.dataset.handbrake=handbrake.toFixed(1);
- game.dataset.launched=String(launched);game.dataset.carZ=p.z.toFixed(2);game.dataset.carSpeed=Math.hypot(v.x,v.y,v.z).toFixed(2);game.dataset.impactHandled=String(impactHandled);game.dataset.resultShown=String(resultShown);game.dataset.carX=p.x.toFixed(2);game.dataset.carY=p.y.toFixed(2);game.dataset.elapsed=elapsed.toFixed(2);game.dataset.surface=currentSurface;
+ game.dataset.replayRemainingMs=String(impactHandled?Math.round(resultDueAt-performance.now()):0);game.dataset.resultDueAt=String(resultDueAt);game.dataset.platformPaused=String(platformPaused);game.dataset.rafActive=String(animationFrameId>0);game.dataset.launched=String(launched);game.dataset.carZ=p.z.toFixed(2);game.dataset.carSpeed=Math.hypot(v.x,v.y,v.z).toFixed(2);game.dataset.impactHandled=String(impactHandled);game.dataset.resultShown=String(resultShown);game.dataset.carX=p.x.toFixed(2);game.dataset.carY=p.y.toFixed(2);game.dataset.elapsed=elapsed.toFixed(2);game.dataset.surface=currentSurface;
  const speed=Math.hypot(v.x,v.y,v.z);for(const wheel of carModel.wheels)wheel.rotation.x+=speed*dt*1.1;if(slowMotion<1)slowMotion=Math.min(1,slowMotion+dt*1.4);if(shake>0)shake=Math.max(0,shake-dt*1.9);if(impactFlash>0)impactFlash=Math.max(0,impactFlash-dt*1.8);
 }
 function initUI(){

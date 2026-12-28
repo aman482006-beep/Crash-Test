@@ -112,10 +112,10 @@ try {
   };
   for(let i=0;i<arenaCount;i++)await selectArenaAndWait(i);
   await page.waitForTimeout(700);
-  const beforeArenaSoak = await page.locator('#game').evaluate(el => ({ geometries:Number(el.dataset.renderGeometries), textures:Number(el.dataset.renderTextures), bodies:Number(el.dataset.physicsBodies), colliders:Number(el.dataset.physicsColliders) }));
+  const beforeArenaSoak = await page.locator('#game').evaluate(el => ({ geometries:Number(el.dataset.renderGeometries), textures:Number(el.dataset.renderTextures), bodies:Number(el.dataset.physicsBodies), colliders:Number(el.dataset.physicsColliders), sourceTextures:Number(el.dataset.terrainSourceTextures), sourceAssets:Number(el.dataset.terrainSourceAssets), ownedTextures:Number(el.dataset.ownedTerrainTextures) }));
   for(let pass=0;pass<3;pass++)for(let i=0;i<arenaCount;i++)await selectArenaAndWait(i);
   await page.waitForTimeout(700);
-  const afterArenaSoak = await page.locator('#game').evaluate(el => ({ geometries:Number(el.dataset.renderGeometries), textures:Number(el.dataset.renderTextures), bodies:Number(el.dataset.physicsBodies), colliders:Number(el.dataset.physicsColliders) }));
+  const afterArenaSoak = await page.locator('#game').evaluate(el => ({ geometries:Number(el.dataset.renderGeometries), textures:Number(el.dataset.renderTextures), bodies:Number(el.dataset.physicsBodies), colliders:Number(el.dataset.physicsColliders), sourceTextures:Number(el.dataset.terrainSourceTextures), sourceAssets:Number(el.dataset.terrainSourceAssets), ownedTextures:Number(el.dataset.ownedTerrainTextures) }));
   if (!Number.isFinite(beforeArenaSoak.textures) || !Number.isFinite(afterArenaSoak.textures)) throw new Error('Renderer resource diagnostics were not exposed in QA mode.');
   if (afterArenaSoak.textures > beforeArenaSoak.textures + 1) throw new Error('Arena rebuild retained GPU textures: before='+JSON.stringify(beforeArenaSoak)+' after='+JSON.stringify(afterArenaSoak));
   if (!Number.isFinite(beforeArenaSoak.bodies) || !Number.isFinite(afterArenaSoak.bodies) || !Number.isFinite(beforeArenaSoak.colliders) || !Number.isFinite(afterArenaSoak.colliders)) throw new Error('Rapier resource diagnostics were not exposed in QA mode.');
@@ -192,7 +192,7 @@ try {
   await page.locator('#launch').click();
   await page.keyboard.down('w');await page.waitForTimeout(6500);await page.keyboard.up('w');
   try { await page.waitForFunction(()=>document.querySelector('#result')?.classList.contains('show'),null,{timeout:12000}); }
-  catch { const debug=await page.locator('#game').evaluate(el=>({x:el.dataset.carX,y:el.dataset.carY,z:el.dataset.carZ,speed:el.dataset.carSpeed,elapsed:el.dataset.elapsed,impact:el.dataset.impactHandled,result:el.dataset.resultShown,destroyed:el.dataset.destroyed})); throw new Error('Seeded repeatability run did not reach visible results state: '+JSON.stringify(debug)); }
+  catch { const debug=await page.locator('#game').evaluate(el=>({x:el.dataset.carX,y:el.dataset.carY,z:el.dataset.carZ,speed:el.dataset.carSpeed,elapsed:el.dataset.elapsed,impact:el.dataset.impactHandled,result:el.dataset.resultShown,destroyed:el.dataset.destroyed,replayRemainingMs:el.dataset.replayRemainingMs,resultDueAt:el.dataset.resultDueAt,platformPaused:el.dataset.platformPaused,rafActive:el.dataset.rafActive})); throw new Error('Seeded repeatability run did not reach visible results state: '+JSON.stringify(debug)); }
   const repeatedResult = await page.locator('#result').evaluate(el => el.classList.contains('show'));
   if (!repeatedResult) throw new Error('Seeded repeatability run did not reach the results state.');
   const desktopSecondScore = Number((await page.locator('#result-score').innerText()).replace(/,/g, ''));
