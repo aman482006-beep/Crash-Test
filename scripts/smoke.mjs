@@ -68,7 +68,7 @@ try {
     const terrain = await page.locator('#game').evaluate(el => ({
       map:el.dataset.mapId, vertices:Number(el.dataset.terrainVertices), triangles:Number(el.dataset.terrainTriangles),
       min:Number(el.dataset.terrainMin), max:Number(el.dataset.terrainMax), collider:el.dataset.terrainCollider,
-      foliage:Number(el.dataset.biomeFoliageInstances||0), treeColliders:Number(el.dataset.biomeTreeColliders||0), volcano:el.dataset.volcanoLandmark,
+      foliage:Number(el.dataset.biomeFoliageInstances||0), treeColliders:Number(el.dataset.biomeTreeColliders||0), volcano:el.dataset.volcanoLandmark,coastalLighthouse:el.dataset.coastalLighthouse,coastalCliffs:Number(el.dataset.coastalCliffInstances||0),coastalCliffColliders:Number(el.dataset.coastalCliffColliders||0),coastalBridge:el.dataset.coastalBridge,coastalBridgeColliders:Number(el.dataset.coastalBridgeColliders||0),
       warehouses:Number(el.dataset.industrialWarehouseCount||0),containers:Number(el.dataset.industrialContainerCount||0),
       buildings:Number(el.dataset.cityBuildingCount||0),streetLamps:Number(el.dataset.cityStreetLampCount||0),mountainTunnel:el.dataset.mountainTunnel,guardrails:Number(el.dataset.mountainGuardrailSections||0),guardrailColliders:Number(el.dataset.mountainGuardrailColliders||0),tunnelColliders:Number(el.dataset.mountainTunnelColliders||0),
       textureAsset:el.dataset.terrainTextureAsset, normalMapped:el.dataset.terrainNormalMapped, loadedTextureAssets:Number(el.dataset.terrainTextureAssets),
@@ -95,6 +95,8 @@ try {
   }
   const coastal=terrainProfiles.find(item=>item.map==='coastal');
   if(!coastal||coastal.volcano!=='true') throw new Error('Coastal Island is missing its 3D volcanic coastline landmark: '+JSON.stringify(coastal));
+  const coast=terrainProfiles.find(t=>t.map==='coastal');
+  if(!coast||coast.coastalLighthouse!=='true'||coast.coastalCliffs<18||coast.coastalCliffColliders<18||coast.coastalBridge!=='true'||coast.coastalBridgeColliders<9)throw new Error('Coastal Island is missing its lighthouse, collidable cliff line, or inlet bridge: '+JSON.stringify(coast));
   const mountain=terrainProfiles.find(t=>t.map==='mountain');
   if(!mountain||mountain.mountainTunnel!=='true'||mountain.tunnelColliders<5||mountain.guardrails<40||mountain.guardrailColliders<80) throw new Error('Mountain pass is missing collidable tunnel/guardrail infrastructure: '+JSON.stringify(mountain));
   // Warm every lazy-loaded PBR asset before taking the GPU-resource baseline.

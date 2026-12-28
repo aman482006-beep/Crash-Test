@@ -484,3 +484,11 @@
 - Added paired instanced guardrail meshes along both sides of the winding route, with a shared fixed Rapier body carrying per-section and support-post colliders. QA publishes counts and smoke asserts at least 40 guardrail sections, at least 80 rail/support colliders, and five tunnel structure colliders.
 - Reduced broadleaf crown scale in Forest to keep the chase camera and road visible. Moved Ice snow caps upward to overlap the pine tips and reduced their footprint so they no longer appear as detached cones.
 - Full TypeScript/production build and desktop/mobile browser smoke are pending. This remains arcade physics with terrain-contact force approximations, not a manufacturer-grade suspension system.
+
+
+## 2026-12-28 — Coastal Island cliff road landmarks
+
+- The live Coastal scene had a large empty beach/water split and the volcanic cone, but not enough coastline identity or a recognisable lighthouse/bridge like the reference images.
+- Added a striped lighthouse tower with a collidable platform/body, glass lantern and light source; an instanced broken-rock cliff ledge with one static Rapier collider per rock; and a raised causeway bridge with deck, guardrails, posts and support piers, all collidable.
+- Added per-map QA counters and smoke assertions for the lighthouse, 18+ cliff instances/colliders, and bridge plus 9 structure colliders. The existing volcanic mountain landmark remains.
+- Production build, desktop/mobile map sweep, GPU texture soak and collision/replay tests remain pending for this new commit.

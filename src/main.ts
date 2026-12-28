@@ -584,6 +584,70 @@ function addMountainTunnelAndGuardrails(){
  $('game').dataset.mountainTunnelArches='3';
 }
 
+function addCoastalLighthouseAndCliff(){
+ const lighthouseX=-22.2,lighthouseZ=-37,ground=terrainHeightAt('coastal',lighthouseX,lighthouseZ);
+ const platform=new THREE.Mesh(new THREE.CylinderGeometry(2.55,2.8,.48,20),mat(0x8e928c,.92,.12));
+ platform.position.set(lighthouseX,ground+.24,lighthouseZ);platform.receiveShadow=true;platform.castShadow=true;scene.add(platform);arenaMeshes.push(platform);
+ const platformBody=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(lighthouseX,ground+.24,lighthouseZ));
+ world.createCollider(RAPIER.ColliderDesc.cylinder(.24,2.55).setFriction(.9),platformBody);addArenaBody(platformBody);
+ const towerHeight=7.8,tower=new THREE.Mesh(new THREE.CylinderGeometry(.72,1.02,towerHeight,18),mat(0xe5e1d5,.72,.04));
+ tower.position.set(lighthouseX,ground+.48+towerHeight*.5,lighthouseZ);tower.castShadow=true;tower.receiveShadow=true;scene.add(tower);arenaMeshes.push(tower);
+ const towerBody=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(lighthouseX,ground+.48+towerHeight*.5,lighthouseZ));
+ world.createCollider(RAPIER.ColliderDesc.cylinder(towerHeight*.5,.9).setFriction(.9),towerBody);addArenaBody(towerBody);
+ for(const y of [1.45,4.55,6.9]){
+  const stripe=new THREE.Mesh(new THREE.CylinderGeometry(.89,.91,.42,18),mat(0xc64a39,.62,.06));
+  stripe.position.set(lighthouseX,ground+.48+y,lighthouseZ);scene.add(stripe);arenaMeshes.push(stripe);
+ }
+ const balcony=new THREE.Mesh(new THREE.TorusGeometry(1.04,.095,7,28),mat(0x333c40,.48,.66));
+ balcony.rotation.x=Math.PI/2;balcony.position.set(lighthouseX,ground+8.3,lighthouseZ);scene.add(balcony);arenaMeshes.push(balcony);
+ const glass=new THREE.Mesh(new THREE.CylinderGeometry(.69,.69,1.02,16),new THREE.MeshStandardMaterial({color:0xa7c8d3,emissive:0xffc46f,emissiveIntensity:.55,transparent:true,opacity:.48,metalness:.34,roughness:.18}));
+ glass.position.set(lighthouseX,ground+9.12,lighthouseZ);scene.add(glass);arenaMeshes.push(glass);
+ const roof=new THREE.Mesh(new THREE.ConeGeometry(.96,.88,16),mat(0x333b40,.5,.6));
+ roof.position.set(lighthouseX,ground+10.04,lighthouseZ);scene.add(roof);arenaMeshes.push(roof);
+ const cap=new THREE.Mesh(new THREE.SphereGeometry(.13,8,6),mat(0x20282d,.4,.6));
+ cap.position.set(lighthouseX,ground+10.55,lighthouseZ);scene.add(cap);arenaMeshes.push(cap);
+ const beam=new THREE.PointLight(0xffd99a,20,32,1.35);beam.position.set(lighthouseX,ground+9.1,lighthouseZ);scene.add(beam);arenaMeshes.push(beam);
+ // Rock ledges form a broken volcanic coastline. The road remains on the inland side.
+ const cliffBody=world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+ const cliffGeometry=new THREE.DodecahedronGeometry(1,1);
+ const cliffMat=mat(0x62665f,.99,.02);
+ const cliff=new THREE.InstancedMesh(cliffGeometry,cliffMat,24),dummy=new THREE.Object3D();
+ let count=0,seed=0x6c8e9cf;
+ const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/0x100000000;};
+ for(let i=0;i<24;i++){
+  const z=-47+i*4.05+(random()-.5)*1.4,x=-27.4+(random()-.5)*2.2,size=2.5+random()*2.2;
+  const y=Math.max(-.12,terrainHeightAt('coastal',x,z))+size*.24;
+  dummy.position.set(x,y,z);dummy.rotation.set(random()*.18,random()*Math.PI*2,random()*.18);dummy.scale.set(size*1.2,size*.82,size*.88);dummy.updateMatrix();cliff.setMatrixAt(count++,dummy.matrix);
+  world.createCollider(RAPIER.ColliderDesc.cuboid(size*.64,size*.43,size*.48).setTranslation(x,y,z).setFriction(.88),cliffBody);
+ }
+ cliff.count=count;cliff.instanceMatrix.needsUpdate=true;cliff.computeBoundingSphere();cliff.castShadow=true;cliff.receiveShadow=true;scene.add(cliff);arenaMeshes.push(cliff);addArenaBody(cliffBody);
+ $('game').dataset.coastalLighthouse='true';
+ $('game').dataset.coastalCliffInstances=String(count);
+ $('game').dataset.coastalCliffColliders=String(cliffBody.numColliders());
+}
+function addCoastalBridge(){
+ // A raised causeway spans the narrow inlet on the middle coastal switchback.
+ const mid=new THREE.Vector3(15,.31,-2.5),yaw=Math.atan2(15,-8),length=13.4,width=9.2;
+ orientedStaticBox(new THREE.Vector3(length,.5,width),mid,0x747c7e,.9,yaw);
+ const q=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,yaw,0));
+ const across=new THREE.Vector3(0,0,1).applyQuaternion(q);
+ for(const side of [-1,1]){
+  const x=mid.x+across.x*side*(width*.5+.1),z=mid.z+across.z*side*(width*.5+.1);
+  orientedStaticBox(new THREE.Vector3(length,.34,.22),new THREE.Vector3(x,mid.y+.95,z),0x9da7a8,.88,yaw);
+  for(const along of [-length*.42,0,length*.42]){
+   const px=mid.x+Math.cos(yaw)*along+across.x*side*(width*.5+.1);
+   const pz=mid.z-Math.sin(yaw)*along+across.z*side*(width*.5+.1);
+   orientedStaticBox(new THREE.Vector3(.14,.92,.14),new THREE.Vector3(px,mid.y+.45,pz),0x56636a,.9,yaw);
+  }
+ }
+ for(const along of [-length*.28,length*.28]){
+  const p=new THREE.Vector3(mid.x+Math.cos(yaw)*along,mid.y-1.45,mid.z-Math.sin(yaw)*along);
+  staticBox(new THREE.Vector3(.72,3,.72),p,0x565f63,.88);
+ }
+ $('game').dataset.coastalBridge='true';
+ $('game').dataset.coastalBridgeColliders='9';
+}
+
 function addVolcanicCoastLandmark(){
  const center=new THREE.Vector3(28,12.3,-29);
  const cone=new THREE.Mesh(new THREE.ConeGeometry(19,24.6,32,5),mat(0x272b2b,.99,.02));
@@ -862,7 +926,7 @@ function buildArena(){
  const ground=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-7,0));world.createCollider(RAPIER.ColliderDesc.cuboid(50,.5,50).setFriction(a.friction),ground);addArenaBody(ground);
  const floor=meshBox(scene,100,1,100,a.floor,0,-7,0,.96,.02);floor.receiveShadow=true;arenaMeshes.push(floor);
  buildTerrain(a);addSurfaceZone(-49,49,-49,49,a.friction,'OPEN TERRAIN');
- $('game').dataset.biomeFoliageInstances='0';$('game').dataset.biomeTreeColliders='0';$('game').dataset.volcanoLandmark='false';$('game').dataset.industrialWarehouseCount='0';$('game').dataset.industrialContainerCount='0';$('game').dataset.cityBuildingCount='0';$('game').dataset.cityStreetLampCount='0';$('game').dataset.mountainTunnel='false';$('game').dataset.mountainTunnelColliders='0';$('game').dataset.mountainTunnelArches='0';$('game').dataset.mountainGuardrailSections='0';$('game').dataset.mountainGuardrailColliders='0';
+ $('game').dataset.biomeFoliageInstances='0';$('game').dataset.biomeTreeColliders='0';$('game').dataset.volcanoLandmark='false';$('game').dataset.industrialWarehouseCount='0';$('game').dataset.industrialContainerCount='0';$('game').dataset.cityBuildingCount='0';$('game').dataset.cityStreetLampCount='0';$('game').dataset.mountainTunnel='false';$('game').dataset.mountainTunnelColliders='0';$('game').dataset.mountainTunnelArches='0';$('game').dataset.mountainGuardrailSections='0';$('game').dataset.mountainGuardrailColliders='0';$('game').dataset.coastalLighthouse='false';$('game').dataset.coastalCliffInstances='0';$('game').dataset.coastalCliffColliders='0';$('game').dataset.coastalBridge='false';$('game').dataset.coastalBridgeColliders='0';
  for(const x of [-49,49])staticBox(new THREE.Vector3(.8,16,100),new THREE.Vector3(x,7,0),a.wall,.84);for(const z of [-49,49])staticBox(new THREE.Vector3(100,16,.8),new THREE.Vector3(0,7,z),a.wall,.84);
  if(a.id==='industrial'){
   addRoad([new THREE.Vector3(-4,.03,45),new THREE.Vector3(-4,.03,25),new THREE.Vector3(3,.03,10),new THREE.Vector3(3,.03,-12),new THREE.Vector3(0,.03,-42)],12,0x353d44,.96,'CONCRETE ASPHALT');addRoad([new THREE.Vector3(-40,.03,-4),new THREE.Vector3(-20,.03,-4),new THREE.Vector3(4,.03,-4),new THREE.Vector3(28,.03,-4),new THREE.Vector3(44,.03,-4)],10,0x4a5156,.9,'ASPHALT');
@@ -884,6 +948,7 @@ function buildArena(){
   addSurfaceZone(-48,-28,-48,48,.16,'SHALLOW WATER');addSurfaceZone(24,48,-48,48,.28,'BEACH SAND');const water=new THREE.Mesh(new THREE.PlaneGeometry(26,96,32,64),new THREE.MeshStandardMaterial({color:0x1d6784,roughness:.22,metalness:.16}));water.rotation.x=-Math.PI/2;water.position.set(-37,-.055,0);water.receiveShadow=true;scene.add(water);arenaMeshes.push(water);const beachMaps=terrainTextureSet('sand_02',3,16);const beach=new THREE.Mesh(new THREE.PlaneGeometry(19,96),new THREE.MeshStandardMaterial({color:beachMaps?0xffffff:0xc9b47e,map:beachMaps?.map??null,normalMap:beachMaps?.normal??null,roughness:.94}));beach.rotation.x=-Math.PI/2;beach.position.set(32,-.015,0);beach.receiveShadow=true;beach.userData.runtimeTerrainTexture=Boolean(beachMaps);beach.userData.terrainAsset=beachMaps?'sand_02':'procedural';scene.add(beach);arenaMeshes.push(beach);addRoad([new THREE.Vector3(-20,.08,45),new THREE.Vector3(-12,.08,30),new THREE.Vector3(4,.08,20),new THREE.Vector3(19,.15,5),new THREE.Vector3(11,.22,-10),new THREE.Vector3(-4,.3,-23),new THREE.Vector3(6,.18,-40)],8,0x3c4b51,.86,'COASTAL ASPHALT');for(let i=0;i<12;i++)addPalm(27+(i%3)*5,-40+Math.floor(i/3)*20);for(let i=0;i<8;i++)orientedStaticBox(new THREE.Vector3(.4,1.1,6),new THREE.Vector3(16,.55,-28+i*8),0xb8c4c9,.85);
   for(let i=0;i<10;i++)addRock(22+(i%3)*4,-42+Math.floor(i/3)*24,1.5+(i%2)*.8,0x77786e);
   for(let i=0;i<3;i++){const hutX=31+i*5,hutZ=18-i*22;staticBox(new THREE.Vector3(4,2.5,3.5),new THREE.Vector3(hutX,1.25,hutZ),0x9b7757,.72);orientedStaticBox(new THREE.Vector3(4.8,.28,4.1),new THREE.Vector3(hutX,2.65,hutZ),0x55443b,.7,i*.12);}
+  addCoastalLighthouse();addCoastalBridge();
  }else if(a.id==='mountain'){
   addSurfaceZone(-48,48,-48,48,.68,'GRAVEL SHOULDER');addRoad([new THREE.Vector3(-42,.15,42),new THREE.Vector3(-28,.25,30),new THREE.Vector3(-34,.55,14),new THREE.Vector3(-18,1,2),new THREE.Vector3(0,1.6,-7),new THREE.Vector3(18,2.1,-20),new THREE.Vector3(32,2.8,-38)],8,0x454e51,.78,'MOUNTAIN ASPHALT');addMountainTunnelAndGuardrails();for(let i=0;i<16;i++){const x=-44+(i*23%88),z=-44+(i*31%88);addRock(x,z,2.2+(i%3)*.6,i%2?0x747b77:0x8a8e88);}for(let i=0;i<10;i++)addTree(-42+i*9,-28+(i%3)*8,true);
  }else if(a.id==='city'){
