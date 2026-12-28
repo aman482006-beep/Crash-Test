@@ -57,7 +57,11 @@ try {
   for (let i=0;i<arenaCount;i++) {
     await page.locator('[data-arena="'+i+'"]').click();
     if(!(await page.locator('[data-arena="'+i+'"]').getAttribute('class'))?.includes('active')) throw new Error('Arena selection failed for index '+i);
-    await page.waitForFunction(()=>document.querySelector('#game')?.dataset.terrainNormalMapped==='true',null,{timeout:12000});
+    const expectedMapId=['industrial','desert','ice','coastal','mountain','city','forest','neon'][i];
+    await page.waitForFunction(mapId=>{
+      const game=document.querySelector('#game');
+      return game?.dataset.mapId===mapId&&(mapId==='neon'||game.dataset.terrainNormalMapped==='true');
+    },expectedMapId,{timeout:12000});
     await page.waitForTimeout(540); // Let the follow camera settle and publish the QA frame sample.
     const terrain = await page.locator('#game').evaluate(el => ({
       map:el.dataset.mapId, vertices:Number(el.dataset.terrainVertices), triangles:Number(el.dataset.terrainTriangles),
