@@ -103,11 +103,17 @@ try {
   // Then await each asynchronous map rebuild during the repeated reset soak.
   const selectArenaAndWait=async(index)=>{
     const expectedMapId=['industrial','desert','ice','coastal','mountain','city','forest','neon'][index];
+    const previousRenderedFrame=Number(await page.locator('#game').getAttribute('data-qa-sample')||0);
     await page.locator('[data-arena="'+index+'"]').click();
     await page.waitForFunction(mapId=>{
       const game=document.querySelector('#game');
       return game?.dataset.mapId===mapId&&(mapId==='neon'||game.dataset.terrainNormalMapped==='true');
     },expectedMapId,{timeout:12000});
+    // Construction and network completion are not proof that PBR textures reached
+    // the GPU. Wait for a post-switch QA frame published after renderer.render().
+    await page.waitForFunction(previous=>{
+      return Number(document.querySelector('#game')?.dataset.qaSample||0)>previous;
+    },previousRenderedFrame,{timeout:12000});
     if(!(await page.locator('[data-arena="'+index+'"]').getAttribute('class'))?.includes('active'))throw new Error('Arena '+expectedMapId+' did not become active during resource soak.');
   };
   for(let i=0;i<arenaCount;i++)await selectArenaAndWait(i);
@@ -118,6 +124,8 @@ try {
   const afterArenaSoak = await page.locator('#game').evaluate(el => ({ geometries:Number(el.dataset.renderGeometries), textures:Number(el.dataset.renderTextures), bodies:Number(el.dataset.physicsBodies), colliders:Number(el.dataset.physicsColliders), sourceTextures:Number(el.dataset.terrainSourceTextures), sourceAssets:Number(el.dataset.terrainSourceAssets), ownedTextures:Number(el.dataset.ownedTerrainTextures) }));
   if (!Number.isFinite(beforeArenaSoak.textures) || !Number.isFinite(afterArenaSoak.textures)) throw new Error('Renderer resource diagnostics were not exposed in QA mode.');
   if (afterArenaSoak.textures > beforeArenaSoak.textures + 1) throw new Error('Arena rebuild retained GPU textures: before='+JSON.stringify(beforeArenaSoak)+' after='+JSON.stringify(afterArenaSoak));
+  if(afterArenaSoak.sourceTextures!==beforeArenaSoak.sourceTextures||afterArenaSoak.sourceAssets!==beforeArenaSoak.sourceAssets)throw new Error('Terrain PBR source cache changed after warmed map pass: before='+JSON.stringify(beforeArenaSoak)+' after='+JSON.stringify(afterArenaSoak));
+  if(afterArenaSoak.ownedTextures!==beforeArenaSoak.ownedTextures)throw new Error('Arena-owned terrain texture clones failed to return to baseline: before='+JSON.stringify(beforeArenaSoak)+' after='+JSON.stringify(afterArenaSoak));
   if (!Number.isFinite(beforeArenaSoak.bodies) || !Number.isFinite(afterArenaSoak.bodies) || !Number.isFinite(beforeArenaSoak.colliders) || !Number.isFinite(afterArenaSoak.colliders)) throw new Error('Rapier resource diagnostics were not exposed in QA mode.');
   if (afterArenaSoak.bodies > beforeArenaSoak.bodies + 1 || afterArenaSoak.colliders > beforeArenaSoak.colliders + 1) throw new Error('Arena rebuild retained physics resources: before='+JSON.stringify(beforeArenaSoak)+' after='+JSON.stringify(afterArenaSoak));
   // Geometry counts can fluctuate as arena meshes are recreated; do not treat them as a leak signal here.

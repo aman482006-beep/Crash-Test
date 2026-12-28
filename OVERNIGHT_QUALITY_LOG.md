@@ -513,3 +513,10 @@
 - The latest warmed rebuild soak still reported renderer textures 7 → 9, but total renderer counts alone cannot tell whether the +2 are late-loaded shared source maps or leaked arena clones. Added explicit source-cache asset/texture counts and live owned-clone counts at build, reset, and soak snapshots. The +1 renderer texture threshold remains unchanged.
 - The repeatability run reports `impactHandled=true` while the result overlay stays hidden after its timeout. Added replay deadline/remaining time, platform pause state and RAF-active telemetry to the failure details so a stopped render loop can be distinguished from an overdue timer. The 12-second wait and score/destruction limits remain unchanged.
 - Full verification pending.
+
+
+## 2026-12-28 — prove each map has rendered before the GPU soak baseline
+
+- Run 137 measured renderer textures increasing from 7 to 9 while the Poly Haven source cache stayed constant at 16 textures across 8 assets and the arena-owned clone count stayed constant at 1 before and after. The likely cause is delayed first GPU upload: the test waited for the new map's data/normal-map flag, but could switch again before that map had passed through `renderer.render()`.
+- Each map warm-up now records the prior QA frame sequence and waits for a subsequent sample. QA samples are written after renderer.render(), so every PBR set is exercised before the GPU baseline and before later rebuild passes.
+- Added explicit no-growth checks for source assets and arena-owned clones, while retaining the renderer texture threshold of baseline +1. Full CI rerun pending.
