@@ -586,3 +586,13 @@
 - **Commit:** `3a7e96e38ceee48ddbca0607bef770742a52afcc` (smoke-test diagnostics/timing only).
 - **Verification:** New CI has been triggered by the branch push; build, desktop/mobile smoke, screenshot evidence and Playables packaging are pending. No gameplay pass is claimed.
 - **Risks:** This is a test-harness timing/diagnostic correction, not a gameplay fix. If the result overlay still misses the 8-second bound, inspect replay scheduling, RAF/pause telemetry and the actual overlay class transition before making further changes. Headless Chromium does not establish physical-device frame pacing or mobile GPU behaviour.
+
+
+## 2026-12-28 14:01 IST — cap M4 crash shell displacement in world space
+
+- **Fresh evidence:** Branch head was `706fdcbf0393fbea4762577aa850a9f1bc69c3e7`; PR #2 remains open and unmerged. Actions run [52247987402](https://github.com/aman482006-beep/Crash-Test/actions/runs/52247987402) passed dependency install, TypeScript/Vite production build and Chromium setup, then failed the desktop smoke at `scripts/smoke.mjs:179`. Actual damage telemetry was `compression=0.223`, `maxDisplacement=13.0847`, `vertices=107916`; the required world-space envelope is 0.8. The screenshot upload step ran but found no files, so no screenshot artifact was created.
+- **Change made:** In `deformM4Front`, clamp each proposed vertex displacement to 0.8 world units before converting back into the mesh's local coordinates. The existing smoke assertion remains unchanged; no test threshold was loosened. This is a visual-envelope safety bound, not a structural crash solver.
+- **Commit:** `05cb2a6c681b63ce61d5ec26ba1b2ff753ba4bd1` — `Bound M4 visual crash deformation in world space`.
+- **Verification:** The source update triggered a fresh Actions run. TypeScript/Vite, desktop/mobile Chromium smoke, screenshots and Playables packaging are pending; no pass is claimed.
+- **Deployment:** Vercel deployment `dpl_3SwES45j6Nty6cQPmBGGhfKwRvSs` for prior head `706fdcbf` is READY and currently carries the stable alias, but the smoke failure means it is not accepted as a verified release for this iteration. Do not promote the new commit until all browser and packaging checks pass and its deployment is READY.
+- **Risks:** The displacement cap can prevent extreme mesh vertices from flying away, but may expose transform-space inconsistencies as uneven folds. Inspect fresh desktop and portrait-mobile impact screenshots after CI. Procedural terrain/textures remain approximations; suspension is not a verified four-wheel spring system; M4 deformation remains visual rather than FEM/soft-body structural deformation.
