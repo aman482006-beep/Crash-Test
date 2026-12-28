@@ -72,6 +72,7 @@ try {
       warehouses:Number(el.dataset.industrialWarehouseCount||0),containers:Number(el.dataset.industrialContainerCount||0),
       buildings:Number(el.dataset.cityBuildingCount||0),streetLamps:Number(el.dataset.cityStreetLampCount||0),mountainTunnel:el.dataset.mountainTunnel,guardrails:Number(el.dataset.mountainGuardrailSections||0),guardrailColliders:Number(el.dataset.mountainGuardrailColliders||0),tunnelColliders:Number(el.dataset.mountainTunnelColliders||0),
       textureAsset:el.dataset.terrainTextureAsset, normalMapped:el.dataset.terrainNormalMapped, loadedTextureAssets:Number(el.dataset.terrainTextureAssets),
+      baseSurface:el.dataset.baseSurface,baseGrip:Number(el.dataset.baseSurfaceGrip),surfaceZones:JSON.parse(el.dataset.surfaceZoneProfiles||'[]'),surfacePresets:JSON.parse(el.dataset.surfacePresetValues||'{}'),
       car:[Number(el.dataset.carX),Number(el.dataset.carY),Number(el.dataset.carZ)],
       camera:(el.dataset.cameraPosition||'').split(',').map(Number),
       carMeshNdc:(el.dataset.carMeshNdc||'').split(',').map(Number)
@@ -97,6 +98,20 @@ try {
   if(!coastal||coastal.volcano!=='true') throw new Error('Coastal Island is missing its 3D volcanic coastline landmark: '+JSON.stringify(coastal));
   const coast=terrainProfiles.find(t=>t.map==='coastal');
   if(!coast||coast.coastalLighthouse!=='true'||coast.coastalCliffs<18||coast.coastalCliffColliders<18||coast.coastalBridge!=='true'||coast.coastalBridgeColliders<9)throw new Error('Coastal Island is missing its lighthouse, collidable cliff line, or inlet bridge: '+JSON.stringify(coast));
+  const requiredSurfaceValues={'DRY ASPHALT':1,'CONCRETE':.95,'WET ASPHALT':.75,'GRAVEL':.7,'GRASS':.6,'MUD':.5,'SAND':.45,'PACKED SNOW':.4,'ICE':.18};
+  const presetTable=terrainProfiles[0]?.surfacePresets||{};
+  for(const [name,value] of Object.entries(requiredSurfaceValues))if(Math.abs(Number(presetTable[name]?.grip)-value)>.0001)throw new Error('Surface grip preset '+name+' expected '+value+' but got '+JSON.stringify(presetTable[name]));
+  const requireZone=(map,label,grip)=>{
+    const profile=terrainProfiles.find(p=>p.map===map),zone=profile?.surfaceZones?.find(z=>z.label.toUpperCase().includes(label));
+    if(!zone||Math.abs(Number(zone.grip)-grip)>.0001)throw new Error(map+' missing '+label+' grip '+grip+': '+JSON.stringify(profile?.surfaceZones));
+  };
+  requireZone('industrial','CONCRETE',.95);
+  requireZone('desert','SAND',.45);
+  requireZone('ice','PACKED SNOW',.4);requireZone('ice','ICE',.18);
+  requireZone('coastal','WET ASPHALT',.75);requireZone('coastal','BEACH SAND',.45);
+  requireZone('mountain','GRAVEL',.7);requireZone('mountain','DRY ASPHALT',1);
+  requireZone('city','DRY ASPHALT',1);
+  requireZone('forest','GRASS',.6);requireZone('forest','MUD',.5);
   const mountain=terrainProfiles.find(t=>t.map==='mountain');
   if(!mountain||mountain.mountainTunnel!=='true'||mountain.tunnelColliders<5||mountain.guardrails<40||mountain.guardrailColliders<80) throw new Error('Mountain pass is missing collidable tunnel/guardrail infrastructure: '+JSON.stringify(mountain));
   // Warm every lazy-loaded PBR asset before taking the GPU-resource baseline.

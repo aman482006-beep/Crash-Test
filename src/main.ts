@@ -10,6 +10,23 @@ type CarKind = 'hatch'|'sport'|'muscle'|'buggy'|'van'|'monster'|'bus';
 type CarDef = { id:string; name:string; kind:CarKind; color:number; mass:number; power:number; grip:number; width:number; length:number; wheel:number; };
 type ArenaDef = { id:string; name:string; subtitle:string; icon:string; floor:number; wall:number; sky:number; accent:number; friction:number; };
 type SurfaceZone = { minX:number; maxX:number; minZ:number; maxZ:number; friction:number; rolling:number; label:string };
+type SurfacePreset = { grip:number; rolling:number };
+const surfacePresets:Record<string,SurfacePreset> = {
+ 'DRY ASPHALT':{grip:1.00,rolling:.05},
+ 'CONCRETE':{grip:.95,rolling:.07},
+ 'WET ASPHALT':{grip:.75,rolling:.12},
+ 'GRAVEL':{grip:.70,rolling:.18},
+ 'GRASS':{grip:.60,rolling:.24},
+ 'MUD':{grip:.50,rolling:.38},
+ 'SAND':{grip:.45,rolling:.36},
+ 'PACKED SNOW':{grip:.40,rolling:.12},
+ 'ICE':{grip:.18,rolling:.035},
+ 'SHALLOW WATER':{grip:.16,rolling:.42}
+};
+const baseSurfaceByArena:Record<string,string> = {
+ industrial:'CONCRETE',desert:'SAND',ice:'PACKED SNOW',coastal:'GRASS',
+ mountain:'GRAVEL',city:'DRY ASPHALT',forest:'GRASS',neon:'DRY ASPHALT'
+};
 type Target = { body:RAPIER.RigidBody; start:THREE.Vector3; counted:boolean };
 type Debris = { body:RAPIER.RigidBody; mesh:THREE.Mesh; life:number };
 type ImpactParticle = { mesh:THREE.Mesh; velocity:THREE.Vector3; spin:THREE.Vector3; life:number; maxLife:number };
@@ -26,14 +43,14 @@ const cars:CarDef[] = [
  {id:'bus',name:'CITY BUS',kind:'bus',color:0x42cdbf,mass:4200,power:.72,grip:.7,width:2.35,length:6.2,wheel:.46}
 ];
 const arenas:ArenaDef[] = [
- {id:'industrial',name:'INDUSTRIAL TEST LAB',subtitle:'CONCRETE / CRASH BARRIERS / RAMPS',icon:'🏭',floor:0x777b7f,wall:0xaab0b6,sky:0x202b38,accent:0xff8050,friction:.96},
- {id:'desert',name:'DESERT RANGE',subtitle:'SAND / DUNES / ROCKY QUARRY',icon:'🏜️',floor:0xb68a56,wall:0x9a6946,sky:0xc98c5b,accent:0xe3b46f,friction:.52},
- {id:'ice',name:'SNOW & ICE FIELD',subtitle:'FROZEN LAKE / LOW-GRIP TEST',icon:'❄️',floor:0xb7d5e5,wall:0xe5f4f8,sky:0x789db6,accent:0x65cbe9,friction:.16},
- {id:'coastal',name:'COASTAL ISLAND',subtitle:'ASPHALT / BEACH / CLIFF ROADS',icon:'🏝️',floor:0x9d9b82,wall:0x758c99,sky:0x6b9db9,accent:0x4eb3c8,friction:.82},
- {id:'mountain',name:'MOUNTAIN PASS',subtitle:'ELEVATION / SWITCHBACKS / TUNNELS',icon:'⛰️',floor:0x717b7a,wall:0x8d9798,sky:0x829cb1,accent:0x9cae90,friction:.74},
+ {id:'industrial',name:'INDUSTRIAL TEST LAB',subtitle:'CONCRETE / CRASH BARRIERS / RAMPS',icon:'🏭',floor:0x777b7f,wall:0xaab0b6,sky:0x202b38,accent:0xff8050,friction:15},
+ {id:'desert',name:'DESERT RANGE',subtitle:'SAND / DUNES / ROCKY QUARRY',icon:'🏜️',floor:0xb68a56,wall:0x9a6946,sky:0xc98c5b,accent:0xe3b46f,friction:.45},
+ {id:'ice',name:'SNOW & ICE FIELD',subtitle:'FROZEN LAKE / LOW-GRIP TEST',icon:'❄️',floor:0xb7d5e5,wall:0xe5f4f8,sky:0x789db6,accent:0x65cbe9,friction:.4},
+ {id:'coastal',name:'COASTAL ISLAND',subtitle:'ASPHALT / BEACH / CLIFF ROADS',icon:'🏝️',floor:0x9d9b82,wall:0x758c99,sky:0x6b9db9,accent:0x4eb3c8,friction:.6},
+ {id:'mountain',name:'MOUNTAIN PASS',subtitle:'ELEVATION / SWITCHBACKS / TUNNELS',icon:'⛰️',floor:0x717b7a,wall:0x8d9798,sky:0x829cb1,accent:0x9cae90,friction:.7},
  {id:'city',name:'DOWNTOWN CITY',subtitle:'URBAN ROADS / TRAFFIC / BREAKABLES',icon:'🏙️',floor:0x424a52,wall:0x76828b,sky:0x253547,accent:0xffa46c,friction:.9},
- {id:'forest',name:'FOREST / OFF-ROAD QUARRY',subtitle:'MUD / LOGS / BOULDERS / ROUGH TERRAIN',icon:'🌲',floor:0x53624a,wall:0x776a4d,sky:0x718b83,accent:0x9b8c62,friction:.62},
- {id:'neon',name:'NEON GRID',subtitle:'AFTER-DARK DRIFT & IMPACT ARENA',icon:'🌃',floor:0x171a31,wall:0x6662b2,sky:0x090d22,accent:0x9a8cff,friction:.72}
+ {id:'forest',name:'FOREST / OFF-ROAD QUARRY',subtitle:'MUD / LOGS / BOULDERS / ROUGH TERRAIN',icon:'🌲',floor:0x53624a,wall:0x776a4d,sky:0x718b83,accent:0x9b8c62,friction:.6},
+ {id:'neon',name:'NEON GRID',subtitle:'AFTER-DARK DRIFT & IMPACT ARENA',icon:'🌃',floor:0x171a31,wall:0x6662b2,sky:0x090d22,accent:0x9a8cff,friction:.9}
 ];
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -379,16 +396,24 @@ function getArenaSpawn(){
  const [x,z,yaw]=positions[selectedArena]||positions[0];
  return{x,y:terrainHeightAt(arenas[selectedArena].id,x,z)+.62,z,yaw};
 }
-function rollingForSurface(label:string,friction:number){
+function presetForSurface(label:string):SurfacePreset{
  const key=label.toUpperCase();
- if(key.includes('ICE')||key.includes('SNOW'))return .035;
- if(key.includes('SAND')||key.includes('MUD')||key.includes('WATER'))return .38;
- if(key.includes('GRAVEL')||key.includes('DIRT'))return .19;
- if(key.includes('WET'))return .12;
- return .065;
+ if(key.includes('BLACK ICE')||key==='ICE')return surfacePresets.ICE;
+ if(key.includes('SNOW'))return surfacePresets['PACKED SNOW'];
+ if(key.includes('SAND'))return surfacePresets.SAND;
+ if(key.includes('MUD'))return surfacePresets.MUD;
+ if(key.includes('WATER'))return surfacePresets['SHALLOW WATER'];
+ if(key.includes('GRAVEL')||key.includes('DIRT'))return surfacePresets.GRAVEL;
+ if(key.includes('GRASS')||key.includes('FOREST'))return surfacePresets.GRASS;
+ if(key.includes('WET'))return surfacePresets['WET ASPHALT'];
+ if(key.includes('CONCRETE'))return surfacePresets.CONCRETE;
+ return surfacePresets['DRY ASPHALT'];
 }
+function rollingForSurface(label:string){return presetForSurface(label).rolling;}
 function surfaceAt(x:number,z:number){
- const base={friction:arenas[selectedArena].friction,rolling:rollingForSurface('OPEN TERRAIN',arenas[selectedArena].friction),label:'OPEN TERRAIN'};
+ const baseLabel=baseSurfaceByArena[arenas[selectedArena].id]||'DRY ASPHALT';
+ const basePreset=surfacePresets[baseLabel];
+ const base={friction:basePreset.grip,rolling:basePreset.rolling,label:baseLabel};
  let friction=base.friction,rolling=base.rolling,label=base.label;
  for(const s of surfaceZones){
   const edge=Math.min(x-s.minX,s.maxX-x,z-s.minZ,s.maxZ-z);
@@ -401,7 +426,7 @@ function surfaceAt(x:number,z:number){
  }
  return{friction,rolling,label};
 }
-function addSurfaceZone(minX:number,maxX:number,minZ:number,maxZ:number,friction:number,label:string,rolling=rollingForSurface(label,friction)){
+function addSurfaceZone(minX:number,maxX:number,minZ:number,maxZ:number,friction:number,label:string,rolling=rollingForSurface(label)){
  surfaceZones.push({minX,maxX,minZ,maxZ,friction,rolling,label});
 }
 function sampleVehicleSurface(position:THREE.Vector3,rotation:THREE.Quaternion,def:CarDef){
@@ -929,7 +954,8 @@ function buildArena(){
  resetWorldObjects();surfaceZones=[];const a=arenas[selectedArena];scene.background=new THREE.Color(a.sky);scene.fog=new THREE.Fog(a.sky,48,155);
  const ground=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-7,0));world.createCollider(RAPIER.ColliderDesc.cuboid(50,.5,50).setFriction(a.friction),ground);addArenaBody(ground);
  const floor=meshBox(scene,100,1,100,a.floor,0,-7,0,.96,.02);floor.receiveShadow=true;arenaMeshes.push(floor);
- buildTerrain(a);addSurfaceZone(-49,49,-49,49,a.friction,'OPEN TERRAIN');
+ buildTerrain(a);const baseSurface=baseSurfaceByArena[a.id]||'DRY ASPHALT';addSurfaceZone(-49,49,-49,49,surfacePresets[baseSurface].grip,baseSurface);
+ $('game').dataset.baseSurface=baseSurface;$('game').dataset.baseSurfaceGrip=String(surfacePresets[baseSurface].grip);$('game').dataset.surfacePresetValues=JSON.stringify(surfacePresets);
  $('game').dataset.biomeFoliageInstances='0';$('game').dataset.biomeTreeColliders='0';$('game').dataset.volcanoLandmark='false';$('game').dataset.industrialWarehouseCount='0';$('game').dataset.industrialContainerCount='0';$('game').dataset.cityBuildingCount='0';$('game').dataset.cityStreetLampCount='0';$('game').dataset.mountainTunnel='false';$('game').dataset.mountainTunnelColliders='0';$('game').dataset.mountainTunnelArches='0';$('game').dataset.mountainGuardrailSections='0';$('game').dataset.mountainGuardrailColliders='0';$('game').dataset.coastalLighthouse='false';$('game').dataset.coastalCliffInstances='0';$('game').dataset.coastalCliffColliders='0';$('game').dataset.coastalBridge='false';$('game').dataset.coastalBridgeColliders='0';
  for(const x of [-49,49])staticBox(new THREE.Vector3(.8,16,100),new THREE.Vector3(x,7,0),a.wall,.84);for(const z of [-49,49])staticBox(new THREE.Vector3(100,16,.8),new THREE.Vector3(0,7,z),a.wall,.84);
  if(a.id==='industrial'){
@@ -943,20 +969,20 @@ function buildArena(){
   for(let i=0;i<8;i++){const x=-34+(i%4)*22,z=13-Math.floor(i/4)*23;rigidBox(new THREE.Vector3(4.8,2.2,2.5),new THREE.Vector3(x,1.1,z),i%2?0xb15b37:0x536d7d,.9,0,true);spawnBarrel(x+4,z+2,i%2?0xff773b:0xf0ad45);}for(let i=0;i<9;i++)rigidBox(new THREE.Vector3(2.2,.7,.55),new THREE.Vector3(-12+i*3,.36,-16),0xb9bfc2,.7,0,true);
   $('game').dataset.industrialWarehouseCount='3';$('game').dataset.industrialContainerCount='2';
  }else if(a.id==='desert'){
-  addSurfaceZone(-48,48,-48,48,.48,'SAND');addRoad([new THREE.Vector3(-42,.12,28),new THREE.Vector3(-26,.12,16),new THREE.Vector3(-8,.18,19),new THREE.Vector3(10,.26,8),new THREE.Vector3(24,.35,-6),new THREE.Vector3(40,.25,-27)],8,0x98724b,.55,'PACKED DIRT');for(let i=0;i<22;i++){const x=-42+(i*17%84),z=-39+(i*29%78),sz=2.2+(i%4)*.8;addRock(x,z,sz,i%2?0xb78a58:0x856043);}const dunes:[number,number,number][]=[[-28,-18,9],[22,26,11],[33,-4,8],[-6,-34,10]];for(const [x,z,r] of dunes){const dune=new THREE.Mesh(new THREE.DodecahedronGeometry(r,1),mat(0xc49a67,.98));dune.position.set(x,r*.22,z);dune.scale.y=.28;scene.add(dune);arenaMeshes.push(dune);}for(let i=0;i<10;i++)spawnBarrel(-32+i*7,4+(i%2)*2,0x9f5131);orientedStaticBox(new THREE.Vector3(12,.7,8),new THREE.Vector3(-26,.36,30),0xa77c50,.55);orientedStaticBox(new THREE.Vector3(10,.7,7),new THREE.Vector3(24,.36,-26),0xa77c50,.55,.4);
+  addSurfaceZone(-48,48,-48,48,surfacePresets.SAND.grip,'SAND');addRoad([new THREE.Vector3(-42,.12,28),new THREE.Vector3(-26,.12,16),new THREE.Vector3(-8,.18,19),new THREE.Vector3(10,.26,8),new THREE.Vector3(24,.35,-6),new THREE.Vector3(40,.25,-27)],8,0x98724b,.55,'PACKED DIRT');for(let i=0;i<22;i++){const x=-42+(i*17%84),z=-39+(i*29%78),sz=2.2+(i%4)*.8;addRock(x,z,sz,i%2?0xb78a58:0x856043);}const dunes:[number,number,number][]=[[-28,-18,9],[22,26,11],[33,-4,8],[-6,-34,10]];for(const [x,z,r] of dunes){const dune=new THREE.Mesh(new THREE.DodecahedronGeometry(r,1),mat(0xc49a67,.98));dune.position.set(x,r*.22,z);dune.scale.y=.28;scene.add(dune);arenaMeshes.push(dune);}for(let i=0;i<10;i++)spawnBarrel(-32+i*7,4+(i%2)*2,0x9f5131);orientedStaticBox(new THREE.Vector3(12,.7,8),new THREE.Vector3(-26,.36,30),0xa77c50,.55);orientedStaticBox(new THREE.Vector3(10,.7,7),new THREE.Vector3(24,.36,-26),0xa77c50,.55,.4);
  }else if(a.id==='ice'){
-  addSurfaceZone(-48,48,-48,48,.13,'BLACK ICE');addRoad([new THREE.Vector3(-40,.05,34),new THREE.Vector3(-24,.05,18),new THREE.Vector3(-8,.05,10),new THREE.Vector3(8,.05,-2),new THREE.Vector3(24,.05,-18),new THREE.Vector3(39,.05,-37)],10,0xd7eaf1,.14,'ICE');for(const x of [-39,-28,28,39])orientedStaticBox(new THREE.Vector3(1.8,1.3,17),new THREE.Vector3(x,.65,-4),0xe5f4f8,.18);for(let i=0;i<18;i++){const x=-36+(i*13%72),z=-36+(i*23%72);rigidBox(new THREE.Vector3(1.6,.8,1.6),new THREE.Vector3(x,.4,z),i%2?0xc9e6f0:0x9ebdce,.35,0,true);}for(let i=0;i<12;i++)spawnBarrel(-33+i*6,-7+(i%2)*4,i%2?0xd84e3c:0xf0f1ed);
+  addSurfaceZone(-48,48,-48,48,surfacePresets['PACKED SNOW'].grip,'PACKED SNOW');addSurfaceZone(-13,13,-13,13,surfacePresets.ICE.grip,'ICE');addRoad([new THREE.Vector3(-40,.05,34),new THREE.Vector3(-24,.05,18),new THREE.Vector3(-8,.05,10),new THREE.Vector3(8,.05,-2),new THREE.Vector3(24,.05,-18),new THREE.Vector3(39,.05,-37],10,0xd7eaf1,surfacePresets.ICE.grip,'ICE');for(const x of [-39,-28,28,39])orientedStaticBox(new THREE.Vector3(1.8,1.3,17),new THREE.Vector3(x,.65,-4),0xe5f4f8,.18);for(let i=0;i<18;i++){const x=-36+(i*13%72),z=-36+(i*23%72);rigidBox(new THREE.Vector3(1.6,.8,1.6),new THREE.Vector3(x,.4,z),i%2?0xc9e6f0:0x9ebdce,.35,0,true);}for(let i=0;i<12;i++)spawnBarrel(-33+i*6,-7+(i%2)*4,i%2?0xd84e3c:0xf0f1ed);
   // Dense snow-laden tree belts are instanced for depth without a draw call per branch.
   for(const x of [-22,22])orientedStaticBox(new THREE.Vector3(1.2,.9,20),new THREE.Vector3(x,.45,-5),0xeaf3f7,.2);
  }else if(a.id==='coastal'){
-  addSurfaceZone(-48,-28,-48,48,.16,'SHALLOW WATER');addSurfaceZone(24,48,-48,48,.28,'BEACH SAND');const water=new THREE.Mesh(new THREE.PlaneGeometry(26,96,32,64),new THREE.MeshStandardMaterial({color:0x1d6784,roughness:.22,metalness:.16}));water.rotation.x=-Math.PI/2;water.position.set(-37,-.055,0);water.receiveShadow=true;scene.add(water);arenaMeshes.push(water);const beachMaps=terrainTextureSet('sand_02',3,16);const beach=new THREE.Mesh(new THREE.PlaneGeometry(19,96),new THREE.MeshStandardMaterial({color:beachMaps?0xffffff:0xc9b47e,map:beachMaps?.map??null,normalMap:beachMaps?.normal??null,roughness:.94}));beach.rotation.x=-Math.PI/2;beach.position.set(32,-.015,0);beach.receiveShadow=true;beach.userData.runtimeTerrainTexture=Boolean(beachMaps);beach.userData.terrainAsset=beachMaps?'sand_02':'procedural';scene.add(beach);arenaMeshes.push(beach);addRoad([new THREE.Vector3(-20,.08,45),new THREE.Vector3(-12,.08,30),new THREE.Vector3(4,.08,20),new THREE.Vector3(19,.15,5),new THREE.Vector3(11,.22,-10),new THREE.Vector3(-4,.3,-23),new THREE.Vector3(6,.18,-40)],8,0x3c4b51,.86,'COASTAL ASPHALT');for(let i=0;i<12;i++)addPalm(27+(i%3)*5,-40+Math.floor(i/3)*20);for(let i=0;i<8;i++)orientedStaticBox(new THREE.Vector3(.4,1.1,6),new THREE.Vector3(16,.55,-28+i*8),0xb8c4c9,.85);
+  addSurfaceZone(-48,-28,-48,48,surfacePresets['SHALLOW WATER'].grip,'SHALLOW WATER');addSurfaceZone(24,48,-48,48,surfacePresets.SAND.grip,'BEACH SAND');const water=new THREE.Mesh(new THREE.PlaneGeometry(26,96,32,64),new THREE.MeshStandardMaterial({color:0x1d6784,roughness:.22,metalness:.16}));water.rotation.x=-Math.PI/2;water.position.set(-37,-.055,0);water.receiveShadow=true;scene.add(water);arenaMeshes.push(water);const beachMaps=terrainTextureSet('sand_02',3,16);const beach=new THREE.Mesh(new THREE.PlaneGeometry(19,96),new THREE.MeshStandardMaterial({color:beachMaps?0xffffff:0xc9b47e,map:beachMaps?.map??null,normalMap:beachMaps?.normal??null,roughness:.94}));beach.rotation.x=-Math.PI/2;beach.position.set(32,-.015,0);beach.receiveShadow=true;beach.userData.runtimeTerrainTexture=Boolean(beachMaps);beach.userData.terrainAsset=beachMaps?'sand_02':'procedural';scene.add(beach);arenaMeshes.push(beach);addRoad([new THREE.Vector3(-20,.08,45),new THREE.Vector3(-12,.08,30),new THREE.Vector3(4,.08,20),new THREE.Vector3(19,.15,5),new THREE.Vector3(11,.22,-10),new THREE.Vector3(-4,.3,-23),new THREE.Vector3(6,.18,-40)],8,0x3c4b51,surfacePresets['WET ASPHALT'].grip,'WET ASPHALT');for(let i=0;i<12;i++)addPalm(27+(i%3)*5,-40+Math.floor(i/3)*20);for(let i=0;i<8;i++)orientedStaticBox(new THREE.Vector3(.4,1.1,6),new THREE.Vector3(16,.55,-28+i*8),0xb8c4c9,.85);
   for(let i=0;i<10;i++)addRock(22+(i%3)*4,-42+Math.floor(i/3)*24,1.5+(i%2)*.8,0x77786e);
   for(let i=0;i<3;i++){const hutX=31+i*5,hutZ=18-i*22;staticBox(new THREE.Vector3(4,2.5,3.5),new THREE.Vector3(hutX,1.25,hutZ),0x9b7757,.72);orientedStaticBox(new THREE.Vector3(4.8,.28,4.1),new THREE.Vector3(hutX,2.65,hutZ),0x55443b,.7,i*.12);}
   addCoastalLighthouseAndCliff();addCoastalBridge();
  }else if(a.id==='mountain'){
-  addSurfaceZone(-48,48,-48,48,.68,'GRAVEL SHOULDER');addRoad([new THREE.Vector3(-42,.15,42),new THREE.Vector3(-28,.25,30),new THREE.Vector3(-34,.55,14),new THREE.Vector3(-18,1,2),new THREE.Vector3(0,1.6,-7),new THREE.Vector3(18,2.1,-20),new THREE.Vector3(32,2.8,-38)],8,0x454e51,.78,'MOUNTAIN ASPHALT');addMountainTunnelAndGuardrails();for(let i=0;i<16;i++){const x=-44+(i*23%88),z=-44+(i*31%88);addRock(x,z,2.2+(i%3)*.6,i%2?0x747b77:0x8a8e88);}for(let i=0;i<10;i++)addTree(-42+i*9,-28+(i%3)*8,true);
+  addSurfaceZone(-48,48,-48,48,surfacePresets.GRAVEL.grip,'GRAVEL');addRoad([new THREE.Vector3(-42,.15,42),new THREE.Vector3(-28,.25,30),new THREE.Vector3(-34,.55,14),new THREE.Vector3(-18,1,2),new THREE.Vector3(0,1.6,-7),new THREE.Vector3(18,2.1,-20),new THREE.Vector3(32,2.8,-38)],8,0x454e51,surfacePresets['DRY ASPHALT'].grip,'DRY ASPHALT');addMountainTunnelAndGuardrails();for(let i=0;i<16;i++){const x=-44+(i*23%88),z=-44+(i*31%88);addRock(x,z,2.2+(i%3)*.6,i%2?0x747b77:0x8a8e88);}for(let i=0;i<10;i++)addTree(-42+i*9,-28+(i%3)*8,true);
  }else if(a.id==='city'){
-  addRoad([new THREE.Vector3(-46,.05,0),new THREE.Vector3(-24,.05,0),new THREE.Vector3(0,.05,0),new THREE.Vector3(24,.05,0),new THREE.Vector3(46,.05,0)],13,0x353d44,.92,'CITY ASPHALT');addRoad([new THREE.Vector3(0,.05,46),new THREE.Vector3(0,.05,24),new THREE.Vector3(0,.05,0),new THREE.Vector3(0,.05,-24),new THREE.Vector3(0,.05,-46)],12,0x3d454c,.92,'CITY ASPHALT');
+  addRoad([new THREE.Vector3(-46,.05,0),new THREE.Vector3(-24,.05,0),new THREE.Vector3(0,.05,0),new THREE.Vector3(24,.05,0),new THREE.Vector3(46,.05,0)],13,0x353d44,surfacePresets['DRY ASPHALT'].grip,'DRY ASPHALT');addRoad([new THREE.Vector3(0,.05,46),new THREE.Vector3(0,.05,24),new THREE.Vector3(0,.05,0),new THREE.Vector3(0,.05,-24),new THREE.Vector3(0,.05,-46)],12,0x3d454c,surfacePresets['DRY ASPHALT'].grip,'DRY ASPHALT');
   const citySites:[number,number,number,number,number][]=[[-30,-32,9,9,18],[-17,-32,8,9,11],[17,-32,8,9,14],[30,-32,10,9,21],[-30,32,10,9,15],[-17,32,8,9,12],[17,32,8,9,19],[30,32,10,9,16],[-34,-16,8,10,13],[34,16,8,10,17]];
   citySites.forEach(([x,z,w,d,h],i)=>addCityTower(x,z,w,d,h,[0x384b58,0x4d5660,0x5a5c5d,0x344a5b][i%4],[0x193343,0x29495b,0x395663][i%3]));
   addCrosswalk(0,0,'horizontal');addCrosswalk(0,0,'vertical');
@@ -965,7 +991,7 @@ function buildArena(){
   $('game').dataset.cityBuildingCount=String(citySites.length);$('game').dataset.cityStreetLampCount='16';
   for(let i=0;i<12;i++)spawnBarrel(-30+(i*13%60),-28+(i*19%56),0xe5bc4e);
  }else if(a.id==='forest'){
-  addSurfaceZone(-48,48,-48,48,.56,'MUD & GRAVEL');addRoad([new THREE.Vector3(-42,.06,38),new THREE.Vector3(-26,.06,20),new THREE.Vector3(-10,.08,26),new THREE.Vector3(4,.12,8),new THREE.Vector3(20,.06,-4),new THREE.Vector3(34,.1,-24),new THREE.Vector3(42,.1,-40)],7,0x66543c,.52,'MUD FOREST TRACK');// Full forest belts are instanced below; the muddy driving line stays deliberately open.for(let i=0;i<14;i++)addRock(-40+(i*19%80),-42+(i*23%84),1.5+(i%3)*.3,0x777365);
+  addSurfaceZone(-48,48,-48,48,surfacePresets.GRASS.grip,'GRASS');addSurfaceZone(-42,42,-42,42,surfacePresets.MUD.grip,'MUD');addRoad([new THREE.Vector3(-42,.06,38),new THREE.Vector3(-26,.06,20),new THREE.Vector3(-10,.08,26),new THREE.Vector3(4,.12,8),new THREE.Vector3(20,.06,-4),new THREE.Vector3(34,.1,-24),new THREE.Vector3(42,.1,-40)],7,0x66543c,surfacePresets.MUD.grip,'MUD FOREST TRACK');// Full forest belts are instanced below; the muddy driving line stays deliberately open.for(let i=0;i<14;i++)addRock(-40+(i*19%80),-42+(i*23%84),1.5+(i%3)*.3,0x777365);
   for(let i=0;i<7;i++){const x=-31+i*9,z=22-(i%3)*19;orientedStaticBox(new THREE.Vector3(5.8,.44,.48),new THREE.Vector3(x,.25,z),0x5b402c,.82,(i%2?-.42:.35));}
   for(const [x,z] of [[-18,8],[8,-17],[28,14],[-32,-18]] as [number,number][]){const puddle=new THREE.Mesh(new THREE.CircleGeometry(2.4,24),new THREE.MeshStandardMaterial({color:0x354b4b,roughness:.16,metalness:.18,transparent:true,opacity:.78}));puddle.rotation.x=-Math.PI/2;puddle.position.set(x,.035,z);scene.add(puddle);arenaMeshes.push(puddle);addSurfaceZone(x-2.4,x+2.4,z-2.4,z+2.4,.32,'MUD PUDDLE',.42);}
  }else if(a.id==='neon'){
@@ -976,7 +1002,7 @@ function buildArena(){
  if(a.id==='coastal')addVolcanicCoastLandmark();
  const spawn=getArenaSpawn(),forward=new THREE.Vector3(0,0,-1).applyAxisAngle(new THREE.Vector3(0,1,0),spawn.yaw),crash=new THREE.Vector3(spawn.x,0,spawn.z).addScaledVector(forward,14);rigidBox(new THREE.Vector3(3.8,1.7,1.2),new THREE.Vector3(crash.x,.85,crash.z),a.wall,1,0,true);spawnBarrel(crash.x-4,crash.z-1,0xff844b);spawnBarrel(crash.x+4,crash.z-1,0xff844b);
  const label=meshBox(scene,6.2,.02,1.08,a.accent,0,.04,-1,.8,.1);arenaMeshes.push(label);
- $('game').dataset.mapId=a.id;$('game').dataset.surfaceZoneCount=String(surfaceZones.length);resetCarOnly();publishQAPhysicsTelemetry();
+ $('game').dataset.mapId=a.id;$('game').dataset.surfaceZoneCount=String(surfaceZones.length);$('game').dataset.surfaceZoneProfiles=JSON.stringify(surfaceZones.map(s=>({label:s.label,grip:s.friction,rolling:s.rolling})));resetCarOnly();publishQAPhysicsTelemetry();
 }
 function resetCarOnly(){
  fixedAccumulator=0;steering=0;throttle=0;brake=0;handbrake=0;replayUntil=0;replayStarted=0;launched=false;impactHandled=false;resultShown=false;elapsed=0;scoreTimer=-1;impactValue=0;pendingImpactSpeed=0;lastApproachSpeed=0;slowMotion=1;shake=0;

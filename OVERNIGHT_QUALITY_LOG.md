@@ -520,3 +520,10 @@
 - Run 137 measured renderer textures increasing from 7 to 9 while the Poly Haven source cache stayed constant at 16 textures across 8 assets and the arena-owned clone count stayed constant at 1 before and after. The likely cause is delayed first GPU upload: the test waited for the new map's data/normal-map flag, but could switch again before that map had passed through `renderer.render()`.
 - Each map warm-up now records the prior QA frame sequence and waits for a subsequent sample. QA samples are written after renderer.render(), so every PBR set is exercised before the GPU baseline and before later rebuild passes.
 - Added explicit no-growth checks for source assets and arena-owned clones, while retaining the renderer texture threshold of baseline +1. Full CI rerun pending.
+
+
+## 2026-12-28 — named terrain grip and rolling-resistance presets
+
+- Added a shared surface preset table for Dry Asphalt 1.00, Concrete .95, Wet Asphalt .75, Gravel .70, Grass .60, Mud .50, Sand .45, Packed Snow .40 and Ice .18, each with an independent rolling-resistance coefficient. Shallow water has its own low-grip/high-resistance preset.
+- Map base surfaces now use the matching preset: Industrial Concrete, Desert Sand, Ice Packed Snow, Coastal Grass, Mountain Gravel, City Dry Asphalt, Forest Grass and Neon Dry Asphalt. Road/shoulder zones use named surfaces: City/Mountain dry asphalt 1.00, coastal wet asphalt .75 and beach sand .45, ice .40 packed snow with .18 ice patches, and forest .60 grass/.50 mud.
+- Per-wheel terrain sampling and smooth blending are unchanged. QA exposes the active map's surface zones and smoke asserts the grip table and its assignment to the expected maps. Full CI pending.
