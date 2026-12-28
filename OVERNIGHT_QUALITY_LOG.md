@@ -454,3 +454,10 @@
 - The original resource soak clicked maps without waiting for lazy texture loads and took the baseline immediately after the first pass. This made first-time per-map asset uploads race against the baseline and obscured true leaks.
 - Updated the soak to await each map ID, scanned normal map, and active selector before the baseline, then repeat three full eight-map cycles with the same wait. Texture counts must remain stable after all lazy assets are cached; body/collider counts must still return to baseline. Assertions are not weakened.
 - Full CI rerun pending.
+
+
+## 2026-12-28 — preserve Industrial and City scenery QA counters
+
+- The latest browser run reached the new scenery assertions and failed because the Industrial warehouse/container counters were set to 3/2 inside that map's builder and then reset to zero by the shared biome QA reset placed after the map-specific branch. City building/streetlight counters were affected in the same way.
+- Moved all per-map QA counter initialization to the start of `buildArena()`, before the map-specific branch. Each map now initializes to zero before adding assets, then publishes its map-specific actual count without a later overwrite.
+- The test thresholds (3 warehouses, 2 containers, 8 city building shells and 12 streetlights) remain unchanged. Full CI rerun pending.

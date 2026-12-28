@@ -784,6 +784,7 @@ function buildArena(){
  const ground=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-7,0));world.createCollider(RAPIER.ColliderDesc.cuboid(50,.5,50).setFriction(a.friction),ground);addArenaBody(ground);
  const floor=meshBox(scene,100,1,100,a.floor,0,-7,0,.96,.02);floor.receiveShadow=true;arenaMeshes.push(floor);
  buildTerrain(a);addSurfaceZone(-49,49,-49,49,a.friction,'OPEN TERRAIN');
+ $('game').dataset.biomeFoliageInstances='0';$('game').dataset.biomeTreeColliders='0';$('game').dataset.volcanoLandmark='false';$('game').dataset.industrialWarehouseCount='0';$('game').dataset.industrialContainerCount='0';$('game').dataset.cityBuildingCount='0';$('game').dataset.cityStreetLampCount='0';
  for(const x of [-49,49])staticBox(new THREE.Vector3(.8,16,100),new THREE.Vector3(x,7,0),a.wall,.84);for(const z of [-49,49])staticBox(new THREE.Vector3(100,16,.8),new THREE.Vector3(0,7,z),a.wall,.84);
  if(a.id==='industrial'){
   addRoad([new THREE.Vector3(-4,.03,45),new THREE.Vector3(-4,.03,25),new THREE.Vector3(3,.03,10),new THREE.Vector3(3,.03,-12),new THREE.Vector3(0,.03,-42)],12,0x353d44,.96,'CONCRETE ASPHALT');addRoad([new THREE.Vector3(-40,.03,-4),new THREE.Vector3(-20,.03,-4),new THREE.Vector3(4,.03,-4),new THREE.Vector3(28,.03,-4),new THREE.Vector3(44,.03,-4)],10,0x4a5156,.9,'ASPHALT');
@@ -823,7 +824,7 @@ function buildArena(){
  }else if(a.id==='neon'){
   for(let i=-8;i<=8;i++){const x=i*5,l1=meshBox(scene,.06,.018,98,0x5e58bd,x,.015,0,.2,.4),l2=meshBox(scene,98,.018,.06,0x5e58bd,0,.016,x,.2,.4);arenaMeshes.push(l1,l2);}addRoad([new THREE.Vector3(-42,.04,34),new THREE.Vector3(-20,.04,34),new THREE.Vector3(-20,.04,8),new THREE.Vector3(20,.04,8),new THREE.Vector3(20,.04,-24),new THREE.Vector3(40,.04,-24)],9,0x242545,.76,'NEON CIRCUIT');for(let i=0;i<18;i++){const x=-40+(i*13%80),z=-40+(i*23%80),light=meshBox(scene,1.4,4+(i%3),1.4,0x675be3,x,2+(i%3)*.5,z,.24,.32);arenaMeshes.push(light);}
  }
- $('game').dataset.biomeFoliageInstances='0';$('game').dataset.biomeTreeColliders='0';$('game').dataset.volcanoLandmark='false';$('game').dataset.industrialWarehouseCount='0';$('game').dataset.industrialContainerCount='0';$('game').dataset.cityBuildingCount='0';$('game').dataset.cityStreetLampCount='0';
+ 
  if(a.id==='ice'||a.id==='forest')addBiomeTreeBelt(a.id);
  if(a.id==='coastal')addVolcanicCoastLandmark();
  const spawn=getArenaSpawn(),forward=new THREE.Vector3(0,0,-1).applyAxisAngle(new THREE.Vector3(0,1,0),spawn.yaw),crash=new THREE.Vector3(spawn.x,0,spawn.z).addScaledVector(forward,14);rigidBox(new THREE.Vector3(3.8,1.7,1.2),new THREE.Vector3(crash.x,.85,crash.z),a.wall,1,0,true);spawnBarrel(crash.x-4,crash.z-1,0xff844b);spawnBarrel(crash.x+4,crash.z-1,0xff844b);
