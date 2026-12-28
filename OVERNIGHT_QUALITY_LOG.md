@@ -569,3 +569,11 @@
 - Rest-pose capture now reads each vertex through `getX/getY/getZ`, guaranteeing a packed xyz snapshot independent of the source accessor stride. The deformation loop validates the snapshot length before applying the bounded crush field. Engine-bay reveal is shifted slightly down and back as the visual compression increases.
 - Added a desktop smoke assertion that the M4 crash produces a positive visual compression value and a mathematically bounded maximum vertex displacement (<= .8 game units). This is a visual approximation, not true soft-body/engine displacement.
 - The screenshot also showed the crash-report button was geometrically visible but Playwright could not click it; that remains a separate UI hit-test issue after this damage fix.
+
+
+## 2026-12-28 — measure actual M4 shell displacement and diagnose report hit testing
+
+- The run 144 screenshot showed the M4 front shell exploding into blue triangular spikes at impact. Rest-pose capture was changed to use `getX/getY/getZ` for the source GLB's possible interleaved vertex attributes; this follow-up now measures actual world-space vertex displacement instead of only reporting the theoretical crush factor.
+- QA now publishes the number of processed shell vertices and actual maximum displacement; desktop smoke requires >1,000 vertices and a maximum <= .8 world units. This ensures the damage operation actually processes the model and stays inside the intended envelope.
+- The report button failure showed a visible rectangle but omitted the Playwright action error and pointer hit target. Its failure diagnostic now records the click exception, elementFromPoint result and ancestor chain. A normal pointer click and clipboard assertions remain required; no force-click bypass was added.
+- Full CI pending.

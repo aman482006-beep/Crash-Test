@@ -1188,15 +1188,17 @@ function deformM4Front(speed:number){
  if(!carModel||carModel.def.kind!=='sport'||!m4BodyShells.length)return;
  const crush=THREE.MathUtils.clamp((speed-5)/34,.1,.72);
  carModel.root.updateMatrixWorld(true);
+ let maxWorldDisplacement=0,processedVertices=0;
  for(const mesh of m4BodyShells){
   const attr=mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
   const rest=mesh.userData.m4RestPositions as Float32Array|undefined;
   if(!rest||rest.length!==attr.count*3)continue;
   mesh.updateWorldMatrix(true,false);
-  const original=new THREE.Vector3(),worldPoint=new THREE.Vector3();
+  const original=new THREE.Vector3(),worldPoint=new THREE.Vector3(),restWorld=new THREE.Vector3();
   for(let i=0;i<attr.count;i++){
    original.fromArray(rest,i*3);
    worldPoint.copy(original).applyMatrix4(mesh.matrixWorld);
+   restWorld.copy(worldPoint);
    const carLocal=carModel.root.worldToLocal(worldPoint);
    const front=THREE.MathUtils.clamp((-carLocal.z-1.05)/1.75,0,1);
    if(front>0){
@@ -1206,9 +1208,11 @@ function deformM4Front(speed:number){
     worldPoint.copy(carModel.root.localToWorld(carLocal));
     const local=mesh.worldToLocal(worldPoint);
     attr.setXYZ(i,local.x,local.y,local.z);
+    maxWorldDisplacement=Math.max(maxWorldDisplacement,restWorld.distanceTo(worldPoint));
    }else{
     attr.setXYZ(i,original.x,original.y,original.z);
    }
+   processedVertices++;
   }
   attr.needsUpdate=true;
   mesh.geometry.computeVertexNormals();
@@ -1220,7 +1224,8 @@ function deformM4Front(speed:number){
   m4EngineBay.scale.set(1,1-crush*.24,1-crush*.34);
  }
  $('game').dataset.m4VisualCompression=crush.toFixed(3);
- $('game').dataset.m4MaxVertexDisplacement=(Math.hypot(crush*.9,crush*.28)).toFixed(3);
+ $('game').dataset.m4MaxVertexDisplacement=maxWorldDisplacement.toFixed(4);
+ $('game').dataset.m4DamageVertices=String(processedVertices);
 }
 function registerImpact(speed:number) {
  if(impactHandled)return;
