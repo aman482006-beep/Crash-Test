@@ -1206,6 +1206,10 @@ function deformM4Front(speed:number){
     carLocal.z+=crush*.9*weight;
     carLocal.y-=crush*.28*weight;
     worldPoint.copy(carModel.root.localToWorld(carLocal));
+    // Bound the visible shell fold in world space. The imported GLB has nested
+    // transforms, so a local offset is not a reliable world-displacement cap.
+    const displacement=worldPoint.distanceTo(restWorld);
+    if(displacement>.8)worldPoint.copy(restWorld).lerp(worldPoint,.8/displacement);
     const local=mesh.worldToLocal(worldPoint);
     attr.setXYZ(i,local.x,local.y,local.z);
     maxWorldDisplacement=Math.max(maxWorldDisplacement,restWorld.distanceTo(worldPoint));
