@@ -381,3 +381,11 @@
 - Corrected the desert throttle smoke assertion to measure true 2D horizontal displacement so angled roads are tested properly. Tightened chase-camera target to keep the BMW visibly higher in the screen while remaining inside arena walls.
 - Poly Haven sources and CC0 attribution appended to THIRD_PARTY_NOTICES. CI and visual review pending.
 - Limits unchanged: the scene still uses procedural terrain grid and hand-built low-poly structures; scanned materials improve surface detail but do not make the environment photorealistic. Suspension and front crumpling remain approximations.
+
+
+## 2026-12-28 — dirt-road PBR coverage and chase aim adjustment
+
+- Added the missing local `dirt` diffuse + OpenGL normal maps to the pinned Poly Haven downloader and preload cache. Desert packed-dirt and forest dirt-track road strips now resolve to scanned dirt PBR rather than the procedural colour fallback.
+- Increased the asset smoke requirement to eight texture sets (seven environment ground assets plus dirt) and kept the existing four-wheel response, collision, replay and eight-map checks.
+- Shifted the chase camera aim closer to the M4 so it occupies a less bottom-heavy portion of the frame while keeping the camera inside perimeter bounds.
+- Full build, desktop/mobile smoke and package checks pending for this follow-up commit.

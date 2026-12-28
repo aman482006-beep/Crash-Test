@@ -67,7 +67,7 @@ try {
       carMeshNdc:(el.dataset.carMeshNdc||'').split(',').map(Number)
     }));
     if(terrain.collider!=='true'||terrain.vertices<4000||terrain.triangles<8000||!Number.isFinite(terrain.min)||!Number.isFinite(terrain.max)) throw new Error('Map '+i+' did not build a terrain mesh and Rapier trimesh collider: '+JSON.stringify(terrain));
-    if(terrain.map!=='neon'&&(terrain.normalMapped!=='true'||!terrain.textureAsset||terrain.loadedTextureAssets<7))throw new Error('Map '+i+' is missing its locally loaded scanned diffuse/normal surface maps: '+JSON.stringify(terrain));
+    if(terrain.map!=='neon'&&(terrain.normalMapped!=='true'||!terrain.textureAsset||terrain.loadedTextureAssets<8))throw new Error('Map '+i+' is missing its locally loaded scanned diffuse/normal surface maps: '+JSON.stringify(terrain));
     if(terrain.camera.length!==3||!terrain.camera.every(Number.isFinite)||Math.abs(terrain.camera[0])>48||Math.abs(terrain.camera[2])>48)throw new Error('Map '+i+' puts the chase camera outside the perimeter, behind a wall: '+JSON.stringify(terrain));
     if(terrain.carMeshNdc.length!==4||!terrain.carMeshNdc.every(Number.isFinite)||terrain.carMeshNdc[0]<-1||terrain.carMeshNdc[1]>1||terrain.carMeshNdc[2]<-1||terrain.carMeshNdc[3]>1)throw new Error('Map '+i+' does not keep the M4 model inside the camera frame: '+JSON.stringify(terrain));
     terrainProfiles.push(terrain);

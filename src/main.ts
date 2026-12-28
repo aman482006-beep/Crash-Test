@@ -84,7 +84,7 @@ function terrainTextureSet(assetId:string,repeatX=1,repeatY=1):TerrainTextureSet
 }
 async function loadTerrainTextureAssets(){
  const loader=new THREE.TextureLoader();
- const ids=['asphalt_02','pavement_02','sand_02','snow_02','forrest_ground_01','gravel_road','mud_forest'];
+ const ids=['asphalt_02','pavement_02','sand_02','snow_02','forrest_ground_01','gravel_road','mud_forest','dirt'];
  await Promise.all(ids.map(async id=>{
   const [map,normal]=await Promise.all([loader.loadAsync('/textures/polyhaven/'+id+'_diff_1k.jpg'),loader.loadAsync('/textures/polyhaven/'+id+'_nor_gl_1k.jpg')]);
   map.colorSpace=THREE.SRGBColorSpace;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
@@ -896,7 +896,7 @@ function frame(now:number) {
  updatePhysics(dt);
  const p=carModel.root.position;
  const speedNow=carBody?Math.hypot(carBody.linvel().x,carBody.linvel().y,carBody.linvel().z):0;
- if(impactHandled&&now<replayUntil){const front=(now-replayStarted)/(replayUntil-replayStarted)<.5,forward=new THREE.Vector3(0,0,-1).applyQuaternion(carModel.root.quaternion),shot=p.clone().addScaledVector(forward,front?7.5:-8.5);shot.y+=front?2.3:3;camera.position.lerp(shot,1-Math.pow(.001,dt));camera.fov=THREE.MathUtils.damp(camera.fov,front?40:43,4,dt);camera.updateProjectionMatrix();camera.lookAt(p.x,p.y+.55,p.z);$('objective').innerHTML='<i></i><span>CRASH REPLAY</span> '+(front?'FRONT IMPACT VIEW':'REAR IMPACT VIEW');}else{const desired=new THREE.Vector3(p.x+3.2+steering*.3,p.y+7.2,p.z+15.2+Math.min(1.8,speedNow*.04));camera.position.lerp(desired,1-Math.pow(.001,dt));const targetFov=43+Math.min(4,speedNow*.13);camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,3.4,dt);camera.updateProjectionMatrix();camera.lookAt(p.x,p.y+1.15,p.z-4.6);}
+ if(impactHandled&&now<replayUntil){const front=(now-replayStarted)/(replayUntil-replayStarted)<.5,forward=new THREE.Vector3(0,0,-1).applyQuaternion(carModel.root.quaternion),shot=p.clone().addScaledVector(forward,front?7.5:-8.5);shot.y+=front?2.3:3;camera.position.lerp(shot,1-Math.pow(.001,dt));camera.fov=THREE.MathUtils.damp(camera.fov,front?40:43,4,dt);camera.updateProjectionMatrix();camera.lookAt(p.x,p.y+.55,p.z);$('objective').innerHTML='<i></i><span>CRASH REPLAY</span> '+(front?'FRONT IMPACT VIEW':'REAR IMPACT VIEW');}else{const desired=new THREE.Vector3(p.x+3.2+steering*.3,p.y+7.2,p.z+15.2+Math.min(1.8,speedNow*.04));camera.position.lerp(desired,1-Math.pow(.001,dt));const targetFov=43+Math.min(4,speedNow*.13);camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,3.4,dt);camera.updateProjectionMatrix();camera.lookAt(p.x,p.y+1.0,p.z-2.8);}
  if(shake>0){camera.position.x+=(Math.random()-.5)*shake*.3;camera.position.y+=(Math.random()-.5)*shake*.23;}
  if(impactFlash>0)renderer.toneMappingExposure=1.1+impactFlash*.3;else renderer.toneMappingExposure=1.1;
  renderer.render(scene,camera);
