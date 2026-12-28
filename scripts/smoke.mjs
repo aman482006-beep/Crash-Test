@@ -166,7 +166,16 @@ try {
   if (errors.length) throw new Error('Desktop browser runtime errors: ' + errors.join(' | '));
 
   // The result screen should provide a structured report that can be pasted into feedback.
-  await page.locator('#copy-report').click();
+  const copyReportButton=page.locator('#copy-report');
+  await copyReportButton.waitFor({state:'visible',timeout:8000});
+  await copyReportButton.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(250);
+  try {
+    await copyReportButton.click({timeout:10000});
+  } catch {
+    const buttonState=await copyReportButton.evaluate(el=>({rect:el.getBoundingClientRect().toJSON(),display:getComputedStyle(el).display,visibility:getComputedStyle(el).visibility,pointerEvents:getComputedStyle(el).pointerEvents,disabled:el.disabled,overlay:document.querySelector('#result')?.className,card:document.querySelector('.result-card')?.getBoundingClientRect().toJSON()}));
+    throw new Error('Crash report control was not clickable after result: '+JSON.stringify(buttonState));
+  }
   const copiedReport = await page.evaluate(() => navigator.clipboard.readText());
   for (const expected of ['CRASH TEST LAB — PLAYTEST REPORT','Vehicle: BMW M4 COMPETITION (coupe)','Arena: DESERT RANGE (desert)','Launch power: 100%','Impact score:','Objects displaced:','Page: http://127.0.0.1:4173/']) {
     if (!copiedReport.includes(expected)) throw new Error('Copied crash report is missing "'+expected+'": '+copiedReport);

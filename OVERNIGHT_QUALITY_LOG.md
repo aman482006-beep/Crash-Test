@@ -498,3 +498,11 @@
 
 - Vercel build for commit `851529d2c18c935a4ee9192f9443bff10307945a` failed TypeScript at `src/main.ts(951,3)`: the map branch called `addCoastalLighthouse()`, while the new helper was named `addCoastalLighthouseAndCliff()`.
 - Corrected the call site to the implemented helper. No scenery, physics or test scope was removed.
+
+
+## 2026-12-28 — make the crash-report result action reliably reachable
+
+- Run 132 passed the build, map sweep, warmed texture soak, and Desert crash/result transition, then failed because Playwright could not reach a stable click target for `#copy-report` after the result overlay appeared.
+- Improved the result overlay on short/mobile viewports: it now scrolls vertically, and the result card has a viewport-bounded height with internal scrolling so the copy action cannot be pushed outside a clipped full-screen overlay.
+- Smoke now waits for visibility, scrolls the control into view, and retries with a geometry/visibility diagnostic on failure. Clipboard text-content and success-state assertions remain unchanged.
+- This is a UI reachability correction, not a bypass of the copy action. Full desktop/mobile tests pending.
