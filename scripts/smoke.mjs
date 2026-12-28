@@ -171,6 +171,8 @@ try {
 
   try {
     await page.waitForFunction(()=>document.querySelector('#result')?.classList.contains('show'),null,{timeout:5000});
+  const m4DamageState=await page.locator('#game').evaluate(el=>({compression:Number(el.dataset.m4VisualCompression||0),maxDisplacement:Number(el.dataset.m4MaxVertexDisplacement||0)}));
+  if(!Number.isFinite(m4DamageState.compression)||m4DamageState.compression<=0||!Number.isFinite(m4DamageState.maxDisplacement)||m4DamageState.maxDisplacement>.8)throw new Error('BMW M4 crash deformation was missing or outside its bounded visual envelope: '+JSON.stringify(m4DamageState));
   } catch {
     const debug=await page.locator('#game').evaluate(el=>({map:el.dataset.mapId,vehicle:el.dataset.carModel,throttle:el.dataset.throttle,launched:el.dataset.launched,x:el.dataset.carX,y:el.dataset.carY,z:el.dataset.carZ,speed:el.dataset.carSpeed,approach:el.dataset.lastApproach,elapsed:el.dataset.elapsed,impact:el.dataset.impactHandled,result:el.dataset.resultShown,surface:el.dataset.surface,targetKickCount:el.dataset.targetKickCount,physicsBodies:el.dataset.physicsBodies,colliders:el.dataset.physicsColliders}));
     throw new Error('Crash did not reach the result state after the drive: '+JSON.stringify(debug));

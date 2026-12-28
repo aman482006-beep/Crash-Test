@@ -292,7 +292,19 @@ if(def.kind==='sport') {
      // These two material slots cover the G82's exterior shell and lower body panels.
      if(materialName==='mesheszx1mtl'||materialName==='meshesbody151mtl') {
       material.color.setHex(def.color);material.metalness=.78;material.roughness=.21;bodyPaintMaterials++;
-      if(!m4BodyShells.includes(object)){m4BodyShells.push(object);object.userData.m4RestPositions=new Float32Array(object.geometry.attributes.position.array as Float32Array);}
+      if(!m4BodyShells.includes(object)){
+       m4BodyShells.push(object);
+       const position=object.geometry.getAttribute('position');
+       const rest=new Float32Array(position.count*3);
+       // glTF may use an interleaved vertex buffer; its raw array is not xyzxyz...
+       for(let vertex=0;vertex<position.count;vertex++){
+        const offset=vertex*3;
+        rest[offset]=position.getX(vertex);
+        rest[offset+1]=position.getY(vertex);
+        rest[offset+2]=position.getZ(vertex);
+       }
+       object.userData.m4RestPositions=rest;
+      }
      }
      if(materialName.includes('m8rim')) {
       material.color.setHex(0x171c23);
@@ -1173,13 +1185,42 @@ function spawnImpactBurst(speed:number) {
  $('game').dataset.impactParticleCount=String(count);
 }
 function deformM4Front(speed:number){
- if(!carModel||carModel.def.kind!=='sport'||!m4BodyShells.length)return;const crush=THREE.MathUtils.clamp((speed-5)/34,.1,.72);carModel.root.updateMatrixWorld(true);
- for(const mesh of m4BodyShells){const attr=mesh.geometry.getAttribute('position') as THREE.BufferAttribute,rest=mesh.userData.m4RestPositions as Float32Array|undefined;if(!rest)continue;mesh.updateWorldMatrix(true,false);const original=new THREE.Vector3(),worldPoint=new THREE.Vector3();
-  for(let i=0;i<attr.count;i++){original.fromArray(rest,i*3);worldPoint.copy(original).applyMatrix4(mesh.matrixWorld);const carLocal=carModel.root.worldToLocal(worldPoint),front=THREE.MathUtils.clamp((-carLocal.z-1.05)/1.75,0,1);if(front>0){const w=front*front;carLocal.z+=crush*.9*w;carLocal.y-=crush*.28*w;worldPoint.copy(carModel.root.localToWorld(carLocal));const local=mesh.worldToLocal(worldPoint);attr.setXYZ(i,local.x,local.y,local.z);}else attr.setXYZ(i,original.x,original.y,original.z);}
-  attr.needsUpdate=true;mesh.geometry.computeVertexNormals();mesh.geometry.computeBoundingSphere();
+ if(!carModel||carModel.def.kind!=='sport'||!m4BodyShells.length)return;
+ const crush=THREE.MathUtils.clamp((speed-5)/34,.1,.72);
+ carModel.root.updateMatrixWorld(true);
+ for(const mesh of m4BodyShells){
+  const attr=mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+  const rest=mesh.userData.m4RestPositions as Float32Array|undefined;
+  if(!rest||rest.length!==attr.count*3)continue;
+  mesh.updateWorldMatrix(true,false);
+  const original=new THREE.Vector3(),worldPoint=new THREE.Vector3();
+  for(let i=0;i<attr.count;i++){
+   original.fromArray(rest,i*3);
+   worldPoint.copy(original).applyMatrix4(mesh.matrixWorld);
+   const carLocal=carModel.root.worldToLocal(worldPoint);
+   const front=THREE.MathUtils.clamp((-carLocal.z-1.05)/1.75,0,1);
+   if(front>0){
+    const weight=front*front;
+    carLocal.z+=crush*.9*weight;
+    carLocal.y-=crush*.28*weight;
+    worldPoint.copy(carModel.root.localToWorld(carLocal));
+    const local=mesh.worldToLocal(worldPoint);
+    attr.setXYZ(i,local.x,local.y,local.z);
+   }else{
+    attr.setXYZ(i,original.x,original.y,original.z);
+   }
+  }
+  attr.needsUpdate=true;
+  mesh.geometry.computeVertexNormals();
+  mesh.geometry.computeBoundingSphere();
  }
- if(m4EngineBay){m4EngineBay.visible=true;m4EngineBay.position.z=-1.58+crush*.22;m4EngineBay.scale.set(1,1-crush*.24,1-crush*.34);}
+ if(m4EngineBay){
+  m4EngineBay.visible=true;
+  m4EngineBay.position.set(0,.34-crush*.10,-1.58+crush*.22);
+  m4EngineBay.scale.set(1,1-crush*.24,1-crush*.34);
+ }
  $('game').dataset.m4VisualCompression=crush.toFixed(3);
+ $('game').dataset.m4MaxVertexDisplacement=(Math.hypot(crush*.9,crush*.28)).toFixed(3);
 }
 function registerImpact(speed:number) {
  if(impactHandled)return;

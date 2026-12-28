@@ -561,3 +561,11 @@
 - Run 143 passed type/build but the post-build render counter still timed out. Inspection showed it was being updated only inside the 30-frame telemetry sampling block; on low-FPS software WebGL a 12-second wait may still be insufficient, even though ordinary rendering is occurring.
 - Moved `renderSample` to advance after every actual `renderer.render()` call in QA mode. The heavier memory/camera/physics telemetry remains sampled every 30 frames. If the counter stalls, the smoke failure now reports map ID, current render/QA counters, bridge pause, RAF activity and document visibility.
 - The wait still proves a rendered frame after map rebuild; it does not rely on a build-time `qaSample`. Full verification pending.
+
+
+## 2026-12-28 — fix M4 front damage for interleaved GLB vertex buffers
+
+- The failed run 144 screenshot showed the M4 front body mesh exploding into blue triangular spikes during the Desert crash. The damage setup copied `position.array` as if it were packed xyzxyz floats; a glTF `InterleavedBufferAttribute` can have a wider stride, so the cached rest positions were misaligned and the crash deformation wrote unrelated coordinates.
+- Rest-pose capture now reads each vertex through `getX/getY/getZ`, guaranteeing a packed xyz snapshot independent of the source accessor stride. The deformation loop validates the snapshot length before applying the bounded crush field. Engine-bay reveal is shifted slightly down and back as the visual compression increases.
+- Added a desktop smoke assertion that the M4 crash produces a positive visual compression value and a mathematically bounded maximum vertex displacement (<= .8 game units). This is a visual approximation, not true soft-body/engine displacement.
+- The screenshot also showed the crash-report button was geometrically visible but Playwright could not click it; that remains a separate UI hit-test issue after this damage fix.
