@@ -118,17 +118,17 @@ try {
   // Then await each asynchronous map rebuild during the repeated reset soak.
   const selectArenaAndWait=async(index)=>{
     const expectedMapId=['industrial','desert','ice','coastal','mountain','city','forest','neon'][index];
-    const previousRenderedFrame=Number(await page.locator('#game').getAttribute('data-qa-sample')||0);
     await page.locator('[data-arena="'+index+'"]').click();
     await page.waitForFunction(mapId=>{
       const game=document.querySelector('#game');
       return game?.dataset.mapId===mapId&&(mapId==='neon'||game.dataset.terrainNormalMapped==='true');
     },expectedMapId,{timeout:12000});
-    // Construction and network completion are not proof that PBR textures reached
-    // the GPU. Wait for a post-switch QA frame published after renderer.render().
+    // Capture the frame counter only after the map has finished rebuilding.
+    // A frame rendered while its PBR download was pending must not satisfy this.
+    const builtFrame=Number(await page.locator('#game').getAttribute('data-qa-sample')||0);
     await page.waitForFunction(previous=>{
       return Number(document.querySelector('#game')?.dataset.qaSample||0)>previous;
-    },previousRenderedFrame,{timeout:12000});
+    },builtFrame,{timeout:12000});
     if(!(await page.locator('[data-arena="'+index+'"]').getAttribute('class'))?.includes('active'))throw new Error('Arena '+expectedMapId+' did not become active during resource soak.');
   };
   for(let i=0;i<arenaCount;i++)await selectArenaAndWait(i);

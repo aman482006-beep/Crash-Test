@@ -527,3 +527,10 @@
 - Added a shared surface preset table for Dry Asphalt 1.00, Concrete .95, Wet Asphalt .75, Gravel .70, Grass .60, Mud .50, Sand .45, Packed Snow .40 and Ice .18, each with an independent rolling-resistance coefficient. Shallow water has its own low-grip/high-resistance preset.
 - Map base surfaces now use the matching preset: Industrial Concrete, Desert Sand, Ice Packed Snow, Coastal Grass, Mountain Gravel, City Dry Asphalt, Forest Grass and Neon Dry Asphalt. Road/shoulder zones use named surfaces: City/Mountain dry asphalt 1.00, coastal wet asphalt .75 and beach sand .45, ice .40 packed snow with .18 ice patches, and forest .60 grass/.50 mud.
 - Per-wheel terrain sampling and smooth blending are unchanged. QA exposes the active map's surface zones and smoke asserts the grip table and its assignment to the expected maps. Full CI pending.
+
+
+## 2026-12-28 — correct Ice road coordinate syntax and post-build GPU warm-up
+
+- The first named-surface build failed TypeScript with a malformed Ice road coordinate introduced during the grip-value replacement. Corrected the missing closing parenthesis on the final road point.
+- Run 138 showed the texture source cache and arena-owned clone count were constant (16 source textures / 8 assets and 1 current clone), while renderer textures rose 7 → 11. The QA frame counter had been sampled before asynchronous map construction; an old-map frame could satisfy the wait during PBR loading. Moved the frame-counter baseline to after the new map ID/normal-map state is confirmed, then wait for the subsequent render sample.
+- Renderer leak tolerance, source-cache stability and owned-clone stability assertions are unchanged. Full build/browser verification pending.
