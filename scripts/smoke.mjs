@@ -56,12 +56,14 @@ try {
   const terrainProfiles = [];
   for (let i=0;i<arenaCount;i++) {
     await page.locator('[data-arena="'+i+'"]').click();
-    if(!(await page.locator('[data-arena="'+i+'"]').getAttribute('class'))?.includes('active')) throw new Error('Arena selection failed for index '+i);
     const expectedMapId=['industrial','desert','ice','coastal','mountain','city','forest','neon'][i];
+    // Map selection is intentionally asynchronous: wait for local diffuse/normal maps,
+    // arena rebuild, and map ID before requiring the active selector styling.
     await page.waitForFunction(mapId=>{
       const game=document.querySelector('#game');
       return game?.dataset.mapId===mapId&&(mapId==='neon'||game.dataset.terrainNormalMapped==='true');
     },expectedMapId,{timeout:12000});
+    if(!(await page.locator('[data-arena="'+i+'"]').getAttribute('class'))?.includes('active')) throw new Error('Arena selection failed after surface load for index '+i+' ('+expectedMapId+').');
     await page.waitForTimeout(540); // Let the follow camera settle and publish the QA frame sample.
     const terrain = await page.locator('#game').evaluate(el => ({
       map:el.dataset.mapId, vertices:Number(el.dataset.terrainVertices), triangles:Number(el.dataset.terrainTriangles),

@@ -22,3 +22,5 @@ The following 1K diffuse and OpenGL normal-map textures are from Poly Haven and 
 - Gravel Road — https://polyhaven.com/a/gravel_road
 - Mud Forest — https://polyhaven.com/a/mud_forest
 - License — https://creativecommons.org/publicdomain/zero/1.0/
+
+- Dirt — https://polyhaven.com/a/dirt (CC0 1.0 Universal).

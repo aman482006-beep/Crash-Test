@@ -420,3 +420,11 @@
 - Vercel build failed at TypeScript lines 494–498 because the optional snow-cap InstancedMesh made the filtered array element type incompatible with the explicit type predicate.
 - Replaced the nullable-array filter with an explicitly typed `THREE.InstancedMesh[]`, adding snow caps only when present. No runtime behaviour or test threshold was weakened.
 - The next build and browser suite are the verification gate; the failed Vercel deployment remains unpromoted.
+
+
+## 2026-12-28 — fix asynchronous active-map smoke ordering; credit dirt surface
+
+- CI run [52233344934](https://github.com/aman482006-beep/Crash-Test/actions/runs/52233344934) passed the production build but failed at arena index 1 because the smoke test checked the active CSS class immediately after click, before its lazy PBR texture load and arena rebuild had completed.
+- Reordered the test to wait for the expected map ID and its local normal map (Neon remains the explicit procedural exception) before asserting the active selector class. This preserves all eight map selection checks and the material/terrain/camera/foliage assertions; no threshold is reduced.
+- Added missing Poly Haven Dirt CC0 attribution; the pinned build-time fetcher already includes the dirt diffuse and normal-map files and SHA-256 checks.
+- New full desktop/mobile CI run pending.
