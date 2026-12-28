@@ -2,6 +2,17 @@ import { chromium } from 'playwright';
 import { writeFileSync } from 'node:fs';
 
 const errors = [];
+async function measureSceneVariation(page) {
+  return page.locator('#scene').evaluate(async canvas=>{
+    const image=new Image();image.src=canvas.toDataURL('image/png');await image.decode();
+    const sample=document.createElement('canvas');sample.width=64;sample.height=40;
+    const context=sample.getContext('2d');if(!context)throw new Error('2D canvas not available for scene inspection.');
+    context.drawImage(image,0,0,64,40);const pixels=context.getImageData(0,0,64,40).data;
+    const unique=new Set();for(let y=0;y<40;y+=2)for(let x=0;x<64;x+=2){const i=(y*64+x)*4;unique.add(pixels[i]+','+pixels[i+1]+','+pixels[i+2]);}
+    return unique.size;
+  });
+}
+
 async function saveSceneCanvas(page, path) {
   const dataUrl = await page.locator('#scene').evaluate(canvas => canvas.toDataURL('image/png'));
   const prefix = 'data:image/png;base64,';
@@ -84,10 +95,14 @@ try {
   catch {const debug=await page.locator('#game').evaluate(e=>({throttle:e.dataset.throttle,launched:e.dataset.launched,focus:document.activeElement?.tagName,activeId:document.activeElement?.id}));throw new Error('W throttle input was not received: '+JSON.stringify(debug));}
   await page.waitForTimeout(6500);await page.keyboard.up('w');
   const endZ=Number(await page.locator('#game').getAttribute('data-car-z'));if(!(endZ<startZ-1))throw new Error('Throttle failed to move the BMW forward before impact. start='+startZ+' end='+endZ);
-  const wheelTelemetry=await page.locator('#game').evaluate(el=>({samples:Number(el.dataset.wheelSurfaceSamples),grip:Number(el.dataset.wheelGrip),rolling:Number(el.dataset.rollingResistance)}));
+  const wheelTelemetry=await page.locator('#game').evaluate(el=>({samples:Number(el.dataset.wheelSurfaceSamples),grip:Number(el.dataset.wheelGrip),rolling:Number(el.dataset.rollingResistance),calls:Number(el.dataset.renderCalls),paused:el.dataset.platformPaused,camera:el.dataset.cameraPosition}));
   if(wheelTelemetry.samples!==4||!Number.isFinite(wheelTelemetry.grip)||!Number.isFinite(wheelTelemetry.rolling))throw new Error('Four-wheel surface contact sampling did not run during driving: '+JSON.stringify(wheelTelemetry));
+  if(!Number.isFinite(wheelTelemetry.calls)||wheelTelemetry.calls<5||wheelTelemetry.paused==='true')throw new Error('3D scene render loop is not active during driving: '+JSON.stringify(wheelTelemetry));
 
+  await page.waitForFunction(()=>document.querySelector('#result')?.classList.contains('show'),null,{timeout:5000});
   const resultVisible = await page.locator('#result').evaluate(el => el.classList.contains('show'));
+  const sceneVariation = await measureSceneVariation(page);
+  if(sceneVariation<45)throw new Error('Rendered scene is visually too uniform; only '+sceneVariation+' sampled colours were found.');
   await saveSceneCanvas(page, 'smoke-test.png');
   const resultCopy = await page.locator('#result-copy').innerText();
   if (resultVisible && /^0 objects moved/.test(resultCopy)) {

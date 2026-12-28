@@ -330,3 +330,13 @@
 - **CI failure:** Run [52226471871](https://github.com/aman482006-beep/Crash-Test/actions/runs/52226471871) failed TypeScript at the new four-wheel surface sampler. Rapier's `RigidBody.translation()` returns a Rapier `Vector`, not a Three.js `Vector3`.
 - **Fix:** Convert the Rapier x/y/z translation explicitly to `new THREE.Vector3(...)` at the sampling boundary. No physics behaviour or test assertions were relaxed.
 - **Validation:** A fresh production build and full desktop/mobile smoke run are pending.
+
+
+## 2026-12-28 — camera framing and biome surface maps
+
+- Live render inspection showed the ground dominated the initial camera view, and a sampled 128x80 WebGL buffer contained only 11 unique colours before the visual pass. This made the new environment meshes read as a featureless floor despite real geometry being present.
+- Added tileable biome-specific procedural CanvasTextures (concrete/asphalt aggregate, desert ripples, ice fractures, coastal sand banding, forest/mountain speckle and Neon grid) layered with terrain vertex colours; dispose each terrain texture on arena rebuild.
+- Reframed chase camera farther back and slightly higher, with the target centred on the M4 rather than offset toward world origin. Added QA draw-call, pause-state and camera telemetry, and make the smoke suite reject a paused or non-drawing gameplay loop.
+- Fixed result overlay timing assertion to wait for the visible results state instead of sampling the CSS class one frame too early. Added a sampled pixel-colour diversity check to reject nearly uniform 3D captures.
+- CI/deployment validation pending.
+- Limitation unchanged: procedural textures and a 65x65 grid are game-optimized approximations, not photo-scanned real terrain or real-world PBR scans; suspension and M4 deformation remain simplified approximations.

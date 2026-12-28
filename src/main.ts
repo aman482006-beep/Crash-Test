@@ -284,7 +284,10 @@ function resetWorldObjects() {
    // Arena title labels allocate a fresh CanvasTexture on every rebuild.
    // Dispose that per-arena GPU resource before dropping the mesh reference.
    const materials=Array.isArray(m.material)?m.material:[m.material];
-   for(const material of materials) if(material instanceof THREE.MeshBasicMaterial && material.map) { material.map.dispose(); material.map=null; }
+   for(const material of materials) {
+    if(m.userData.runtimeTerrainTexture&&material instanceof THREE.MeshStandardMaterial&&material.map){material.map.dispose();material.map=null;material.dispose();}
+    else if(material instanceof THREE.MeshBasicMaterial&&material.map){material.map.dispose();material.map=null;}
+   }
   }
  }
  arenaMeshes=[];
@@ -411,6 +414,47 @@ function terrainHeightAt(id:string,x:number,z:number){
  if(id==='industrial')return .005+.012*Math.sin(x*.22)*Math.cos(z*.2);
  return .015+.008*Math.sin(x*.2)*Math.cos(z*.2);
 }
+function createTerrainTexture(id:string){
+ const size=512,canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;
+ const ctx=canvas.getContext('2d')!;
+ const image=ctx.createImageData(size,size);
+ let seed=0x45d9f3b;for(const c of id)seed=Math.imul(seed^c.charCodeAt(0),0x45d9f3b)>>>0;
+ const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/0x100000000;};
+ const base=id==='desert'?190:id==='ice'?208:id==='forest'?143:id==='coastal'?183:id==='mountain'?151:id==='city'?116:id==='industrial'?157:42;
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const i=(y*size+x)*4,grain=(random()-.5)*34;
+  let wave=0;
+  if(id==='desert')wave=12*Math.sin(y*.14+Math.sin(x*.025)*2.2)+5*Math.sin(y*.42+x*.035);
+  if(id==='ice')wave=5*Math.sin(x*.05)*Math.cos(y*.045);
+  if(id==='forest')wave=9*Math.sin(x*.07+y*.035)+5*Math.cos(y*.08);
+  if(id==='coastal')wave=8*Math.sin(y*.12+Math.sin(x*.02)*2);
+  if(id==='mountain')wave=7*Math.sin(x*.09+y*.07);
+  const v=Math.max(0,Math.min(255,base+grain+wave));
+  image.data[i]=v;image.data[i+1]=v;image.data[i+2]=v;image.data[i+3]=255;
+ }
+ ctx.putImageData(image,0,0);
+ if(id==='desert'){
+  ctx.lineWidth=2;ctx.strokeStyle='rgba(90,58,30,.20)';
+  for(let y=12;y<size;y+=28){ctx.beginPath();for(let x=0;x<=size;x+=8){const yy=y+Math.sin(x*.025+y*.1)*5;if(x===0)ctx.moveTo(x,yy);else ctx.lineTo(x,yy);}ctx.stroke();}
+ }else if(id==='ice'){
+  ctx.lineWidth=2;ctx.strokeStyle='rgba(72,142,176,.24)';
+  for(let i=0;i<18;i++){let x=random()*size,y=random()*size;ctx.beginPath();ctx.moveTo(x,y);for(let j=0;j<7;j++){x+=(random()-.5)*48;y+=random()*22-5;ctx.lineTo(x,y);}ctx.stroke();}
+ }else if(id==='forest'||id==='mountain'){
+  for(let i=0;i<2600;i++){const x=random()*size,y=random()*size,r=1+random()*5;ctx.fillStyle=id==='forest'?'rgba(35,55,25,.12)':'rgba(45,48,43,.12)';ctx.beginPath();ctx.ellipse(x,y,r,r*.6,random()*Math.PI,0,Math.PI*2);ctx.fill();}
+ }else if(id==='industrial'||id==='city'){
+  for(let i=0;i<2200;i++){const x=random()*size,y=random()*size,r=.4+random()*1.5;ctx.fillStyle='rgba(20,25,29,.16)';ctx.fillRect(x,y,r*2,r);}
+  if(id==='industrial'){ctx.strokeStyle='rgba(255,255,255,.10)';ctx.lineWidth=1;for(let x=0;x<=size;x+=64){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,size);ctx.stroke();}}
+ }else if(id==='coastal'){
+  ctx.strokeStyle='rgba(120,100,63,.14)';ctx.lineWidth=1.5;for(let y=6;y<size;y+=24){ctx.beginPath();ctx.moveTo(0,y);ctx.bezierCurveTo(110,y-8,210,y+8,size,y);ctx.stroke();}
+ }else if(id==='neon'){
+  ctx.strokeStyle='rgba(100,92,210,.24)';ctx.lineWidth=2;for(let p=0;p<=size;p+=64){ctx.beginPath();ctx.moveTo(p,0);ctx.lineTo(p,size);ctx.stroke();ctx.beginPath();ctx.moveTo(0,p);ctx.lineTo(size,p);ctx.stroke();}
+ }
+ const texture=new THREE.CanvasTexture(canvas);
+ texture.wrapS=THREE.RepeatWrapping;texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(3,3);
+ texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+ texture.needsUpdate=true;return texture;
+}
+
 function buildTerrain(a:ArenaDef){
  const segments=64,extent=50,side=segments+1,vertices:number[]=[],colors:number[]=[],indices:number[]=[];
  const minimum={value:Infinity},maximum={value:-Infinity};
@@ -432,12 +476,17 @@ function buildTerrain(a:ArenaDef){
   colors.push(color.r,color.g,color.b);
   if(row<segments&&col<segments){const i=row*side+col;indices.push(i,i+side,i+1,i+1,i+side,i+side+1);}
  }
+ const texture=createTerrainTexture(a.id);
+ const uvs:number[]=[];
+ for(let row=0;row<side;row++)for(let col=0;col<side;col++)uvs.push(col/segments,row/segments);
  const geometry=new THREE.BufferGeometry();
  geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+ geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
  geometry.setIndex(indices);geometry.computeVertexNormals();
- const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:.01}));
- mesh.receiveShadow=true;mesh.castShadow=false;mesh.userData.runtimeTerrain=true;scene.add(mesh);arenaMeshes.push(mesh);
+ const terrainMaterial=new THREE.MeshStandardMaterial({vertexColors:true,map:texture,roughness:a.id==='ice'?.28:a.id==='neon'?.48:.94,metalness:a.id==='ice'?.14:.015});
+ const mesh=new THREE.Mesh(geometry,terrainMaterial);
+ mesh.receiveShadow=true;mesh.castShadow=false;mesh.userData.runtimeTerrain=true;mesh.userData.runtimeTerrainTexture=true;scene.add(mesh);arenaMeshes.push(mesh);
  const body=world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
  world.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices)).setFriction(a.friction).setRestitution(.02),body);addArenaBody(body);
  $('game').dataset.terrainVertices=String(side*side);
@@ -729,7 +778,7 @@ function updatePhysics(dt:number){
 }
 function initUI(){
  renderSelectors();updateUI();$('power').addEventListener('input',e=>{launchPower=Number((e.target as HTMLInputElement).value);$('power-value').textContent=launchPower+'%';});
- $('launch').addEventListener('click',launch);$('reset').addEventListener('click',rebuildTest);$('start').addEventListener('click',()=>{$('welcome').classList.add('hidden');playTone(440,.12);});
+ $('launch').addEventListener('click',launch);$('reset').addEventListener('click',rebuildTest);$('start').addEventListener('click',()=>{$('welcome').classList.add('hidden');if(platformPaused&&!bridgeReady)resumeGame();playTone(440,.12);});
  $('again').addEventListener('click',async()=>{$('result').classList.remove('show');await showInterstitialAtBreak();rebuildTest();});$('change').addEventListener('click',()=>{$('result').classList.remove('show');$('welcome').classList.add('hidden');});
  $('sound').addEventListener('click',()=>{soundOn=!soundOn;$('sound').textContent=soundOn?'♫ SOUND ON':'♪ SOUND OFF';if(soundOn)playTone(520,.1);});$('copy-report').addEventListener('click',()=>{void copyCrashReport();});
  const hold=(id:string,set:(v:number)=>void,value:number,startDrive=true)=>{const b=$(id),stop=()=>{set(0);b.classList.remove('active');};b.addEventListener('pointerdown',e=>{e.preventDefault();if(startDrive&&!launched)launch();set(value);b.classList.add('active');});for(const name of ['pointerup','pointerleave','pointercancel','lostpointercapture'])b.addEventListener(name,stop);};
@@ -769,7 +818,7 @@ function frame(now:number) {
  updatePhysics(dt);
  const p=carModel.root.position;
  const speedNow=carBody?Math.hypot(carBody.linvel().x,carBody.linvel().y,carBody.linvel().z):0;
- if(impactHandled&&now<replayUntil){const front=(now-replayStarted)/(replayUntil-replayStarted)<.5,forward=new THREE.Vector3(0,0,-1).applyQuaternion(carModel.root.quaternion),shot=p.clone().addScaledVector(forward,front?7.5:-8.5);shot.y+=front?2.3:3;camera.position.lerp(shot,1-Math.pow(.001,dt));camera.fov=THREE.MathUtils.damp(camera.fov,front?40:43,4,dt);camera.updateProjectionMatrix();camera.lookAt(p.x,p.y+.55,p.z);$('objective').innerHTML='<i></i><span>CRASH REPLAY</span> '+(front?'FRONT IMPACT VIEW':'REAR IMPACT VIEW');}else{const desired=new THREE.Vector3(p.x+10.5+steering*.55,p.y+7.3,p.z+12.5+Math.min(1.6,speedNow*.04));camera.position.lerp(desired,1-Math.pow(.001,dt));const targetFov=44+Math.min(6,speedNow*.2);camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,3.5,dt);camera.updateProjectionMatrix();camera.lookAt(p.x*.25,.95,p.z-3.7);}
+ if(impactHandled&&now<replayUntil){const front=(now-replayStarted)/(replayUntil-replayStarted)<.5,forward=new THREE.Vector3(0,0,-1).applyQuaternion(carModel.root.quaternion),shot=p.clone().addScaledVector(forward,front?7.5:-8.5);shot.y+=front?2.3:3;camera.position.lerp(shot,1-Math.pow(.001,dt));camera.fov=THREE.MathUtils.damp(camera.fov,front?40:43,4,dt);camera.updateProjectionMatrix();camera.lookAt(p.x,p.y+.55,p.z);$('objective').innerHTML='<i></i><span>CRASH REPLAY</span> '+(front?'FRONT IMPACT VIEW':'REAR IMPACT VIEW');}else{const desired=new THREE.Vector3(p.x+7.5+steering*.28,p.y+12,p.z+24+Math.min(2.8,speedNow*.055));camera.position.lerp(desired,1-Math.pow(.001,dt));const targetFov=50+Math.min(5,speedNow*.16);camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,3.2,dt);camera.updateProjectionMatrix();camera.lookAt(p.x,p.y+2.6,p.z-8);}
  if(shake>0){camera.position.x+=(Math.random()-.5)*shake*.3;camera.position.y+=(Math.random()-.5)*shake*.23;}
  if(impactFlash>0)renderer.toneMappingExposure=1.1+impactFlash*.3;else renderer.toneMappingExposure=1.1;
  renderer.render(scene,camera);
@@ -777,6 +826,9 @@ function frame(now:number) {
   const game=$('game');
   game.dataset.renderGeometries=String(renderer.info.memory.geometries);
   game.dataset.renderTextures=String(renderer.info.memory.textures);
+  game.dataset.renderCalls=String(renderer.info.render.calls);
+  game.dataset.platformPaused=String(platformPaused);
+  game.dataset.cameraPosition=[camera.position.x,camera.position.y,camera.position.z].map(v=>v.toFixed(2)).join(',');
   // Rapier set sizes expose live physics allocations for QA reset-soak assertions.
   game.dataset.physicsBodies=String(world.bodies.len());
   game.dataset.physicsColliders=String(world.colliders.len());
