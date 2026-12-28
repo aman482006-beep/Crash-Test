@@ -480,17 +480,19 @@ function addBiomeTreeBelt(id:'ice'|'forest'){
    pines.setMatrixAt(pineCount,dummy.matrix);
    pineCount++;
    if(snowCaps){
-    dummy.position.y=ground+trunkHeight+2.42;
-    dummy.scale.set(crownScale*.76,.75,crownScale*.76);
+    // Snow cap sits over the pine tip instead of floating halfway up the crown.
+    dummy.position.y=ground+trunkHeight+2.92;
+    dummy.scale.set(crownScale*.56,.72,crownScale*.56);
     dummy.updateMatrix();
     snowCaps.setMatrixAt(snowCount,dummy.matrix);
     snowCount++;
    }
   }else{
-   const crownScale=1.25+random()*.55;
-   dummy.position.set(x,ground+trunkHeight+.58,z);
-   dummy.rotation.set(random()*.12,random()*Math.PI*2,random()*.12);
-   dummy.scale.set(crownScale,1.05+random()*.38,crownScale);
+   // Smaller broadleaf crowns keep the third-person drive camera clear.
+   const crownScale=.82+random()*.32;
+   dummy.position.set(x,ground+trunkHeight+.48,z);
+   dummy.rotation.set(random()*.1,random()*Math.PI*2,random()*.1);
+   dummy.scale.set(crownScale,.84+random()*.22,crownScale);
    dummy.updateMatrix();
    broadleaf.setMatrixAt(broadCount,dummy.matrix);
    broadCount++;
@@ -510,6 +512,76 @@ function addBiomeTreeBelt(id:'ice'|'forest'){
  $('game').dataset.biomeTreeColliders=String(colliderBody.numColliders());
  $('game').dataset.biomePineInstances=String(pineCount);
  $('game').dataset.biomeBroadleafInstances=String(broadCount);
+}
+
+function addMountainTunnelAndGuardrails(){
+ const route:[number,number][]=[[-42,42],[-28,30],[-34,14],[-18,2],[0,-7],[18,-20],[32,-38]];
+ const guardrailBody=world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+ const railCapacity=280,postCapacity=320;
+ const rails=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),mat(0x879397,.52,.58),railCapacity);
+ const posts=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),mat(0x566267,.58,.52),postCapacity);
+ const dummy=new THREE.Object3D();
+ let railCount=0,postCount=0;
+ for(let i=0;i<route.length-1;i++){
+  const a=route[i],b=route[i+1],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
+  const steps=Math.max(1,Math.ceil(length/2.9)),sectionLength=length/steps+.14;
+  const yaw=Math.atan2(-dz,dx),qy=Math.sin(yaw/2),qw=Math.cos(yaw/2);
+  const normalX=-dz/length,normalZ=dx/length;
+  for(const side of [-1,1]){
+   for(let j=0;j<steps;j++){
+    const t=(j+.5)/steps,x=a[0]+dx*t+normalX*side*5.15,z=a[1]+dz*t+normalZ*side*5.15;
+    const ground=terrainHeightAt('mountain',x,z),y=ground+.88;
+    dummy.position.set(x,y,z);dummy.rotation.set(0,yaw,0);dummy.scale.set(sectionLength,.16,.2);dummy.updateMatrix();
+    rails.setMatrixAt(railCount++,dummy.matrix);
+    world.createCollider(RAPIER.ColliderDesc.cuboid(sectionLength*.5,.08,.1).setTranslation(x,y,z).setRotation({x:0,y:qy,z:0,w:qw}).setFriction(.9),guardrailBody);
+   }
+   for(let j=0;j<=steps;j++){
+    const t=j/steps,x=a[0]+dx*t+normalX*side*5.15,z=a[1]+dz*t+normalZ*side*5.15;
+    const ground=terrainHeightAt('mountain',x,z),y=ground+.43;
+    dummy.position.set(x,y,z);dummy.rotation.set(0,yaw,0);dummy.scale.set(.13,.9,.13);dummy.updateMatrix();
+    posts.setMatrixAt(postCount++,dummy.matrix);
+    world.createCollider(RAPIER.ColliderDesc.cuboid(.065,.45,.065).setTranslation(x,y,z).setFriction(.9),guardrailBody);
+   }
+  }
+ }
+ rails.count=railCount;posts.count=postCount;
+ for(const mesh of [rails,posts]){mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);arenaMeshes.push(mesh);}
+ addArenaBody(guardrailBody);
+ $('game').dataset.mountainGuardrailSections=String(railCount);
+ $('game').dataset.mountainGuardrailColliders=String(guardrailBody.numColliders());
+
+ // The middle switchback has a roofed, collidable tunnel rather than a decorative arch alone.
+ const start=[-18,2],end=[0,-7],dx=end[0]-start[0],dz=end[1]-start[1],length=Math.hypot(dx,dz),yaw=Math.atan2(-dz,dx);
+ const midX=(start[0]+end[0])*.5,midZ=(start[1]+end[1])*.5,baseY=terrainHeightAt('mountain',midX,midZ);
+ const normalX=Math.sin(yaw),normalZ=Math.cos(yaw);
+ const local=(along:number,across:number)=>({x:midX+Math.cos(yaw)*along+normalX*across,z:midZ-Math.sin(yaw)*along+normalZ*across});
+ const wallLength=length-.8;
+ for(const side of [-1,1]){
+  const p=local(0,side*5.18);
+  orientedStaticBox(new THREE.Vector3(wallLength,4.8,.62),new THREE.Vector3(p.x,baseY+2.4,p.z),0x515a5d,.94,yaw);
+ }
+ orientedStaticBox(new THREE.Vector3(wallLength,.72,10.95),new THREE.Vector3(midX,baseY+5.05,midZ),0x343d42,.94,yaw);
+ for(const along of [-wallLength*.5+.25,wallLength*.5-.25]){
+  const p=local(along,0);
+  orientedStaticBox(new THREE.Vector3(.42,.32,10.45),new THREE.Vector3(p.x,baseY+4.62,p.z),0xd29b53,.88,yaw);
+ }
+ for(const along of [-wallLength*.43,0,wallLength*.43]){
+  const points:THREE.Vector3[]=[];
+  for(let i=0;i<=16;i++){
+   const angle=Math.PI*i/16,across=Math.cos(angle)*4.85,y=baseY+.22+Math.sin(angle)*4.22,p=local(along,across);
+   points.push(new THREE.Vector3(p.x,y,p.z));
+  }
+  const curve=new THREE.CatmullRomCurve3(points);
+  const arch=new THREE.Mesh(new THREE.TubeGeometry(curve,32,.17,7,false),mat(0x8d999a,.48,.5));
+  arch.castShadow=true;scene.add(arch);arenaMeshes.push(arch);
+ }
+ for(const along of [-5.8,0,5.8]){
+  const p=local(along,0),light=new THREE.PointLight(0xffdba5,5.2,13,2);
+  light.position.set(p.x,baseY+4.12,p.z);scene.add(light);arenaMeshes.push(light);
+ }
+ $('game').dataset.mountainTunnel='true';
+ $('game').dataset.mountainTunnelColliders='5';
+ $('game').dataset.mountainTunnelArches='3';
 }
 
 function addVolcanicCoastLandmark(){
@@ -790,7 +862,7 @@ function buildArena(){
  const ground=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-7,0));world.createCollider(RAPIER.ColliderDesc.cuboid(50,.5,50).setFriction(a.friction),ground);addArenaBody(ground);
  const floor=meshBox(scene,100,1,100,a.floor,0,-7,0,.96,.02);floor.receiveShadow=true;arenaMeshes.push(floor);
  buildTerrain(a);addSurfaceZone(-49,49,-49,49,a.friction,'OPEN TERRAIN');
- $('game').dataset.biomeFoliageInstances='0';$('game').dataset.biomeTreeColliders='0';$('game').dataset.volcanoLandmark='false';$('game').dataset.industrialWarehouseCount='0';$('game').dataset.industrialContainerCount='0';$('game').dataset.cityBuildingCount='0';$('game').dataset.cityStreetLampCount='0';
+ $('game').dataset.biomeFoliageInstances='0';$('game').dataset.biomeTreeColliders='0';$('game').dataset.volcanoLandmark='false';$('game').dataset.industrialWarehouseCount='0';$('game').dataset.industrialContainerCount='0';$('game').dataset.cityBuildingCount='0';$('game').dataset.cityStreetLampCount='0';$('game').dataset.mountainTunnel='false';$('game').dataset.mountainTunnelColliders='0';$('game').dataset.mountainTunnelArches='0';$('game').dataset.mountainGuardrailSections='0';$('game').dataset.mountainGuardrailColliders='0';
  for(const x of [-49,49])staticBox(new THREE.Vector3(.8,16,100),new THREE.Vector3(x,7,0),a.wall,.84);for(const z of [-49,49])staticBox(new THREE.Vector3(100,16,.8),new THREE.Vector3(0,7,z),a.wall,.84);
  if(a.id==='industrial'){
   addRoad([new THREE.Vector3(-4,.03,45),new THREE.Vector3(-4,.03,25),new THREE.Vector3(3,.03,10),new THREE.Vector3(3,.03,-12),new THREE.Vector3(0,.03,-42)],12,0x353d44,.96,'CONCRETE ASPHALT');addRoad([new THREE.Vector3(-40,.03,-4),new THREE.Vector3(-20,.03,-4),new THREE.Vector3(4,.03,-4),new THREE.Vector3(28,.03,-4),new THREE.Vector3(44,.03,-4)],10,0x4a5156,.9,'ASPHALT');
@@ -813,7 +885,7 @@ function buildArena(){
   for(let i=0;i<10;i++)addRock(22+(i%3)*4,-42+Math.floor(i/3)*24,1.5+(i%2)*.8,0x77786e);
   for(let i=0;i<3;i++){const hutX=31+i*5,hutZ=18-i*22;staticBox(new THREE.Vector3(4,2.5,3.5),new THREE.Vector3(hutX,1.25,hutZ),0x9b7757,.72);orientedStaticBox(new THREE.Vector3(4.8,.28,4.1),new THREE.Vector3(hutX,2.65,hutZ),0x55443b,.7,i*.12);}
  }else if(a.id==='mountain'){
-  addSurfaceZone(-48,48,-48,48,.68,'GRAVEL SHOULDER');addRoad([new THREE.Vector3(-42,.15,42),new THREE.Vector3(-28,.25,30),new THREE.Vector3(-34,.55,14),new THREE.Vector3(-18,1,2),new THREE.Vector3(0,1.6,-7),new THREE.Vector3(18,2.1,-20),new THREE.Vector3(32,2.8,-38)],8,0x454e51,.78,'MOUNTAIN ASPHALT');for(let i=0;i<16;i++){const x=-44+(i*23%88),z=-44+(i*31%88);addRock(x,z,2.2+(i%3)*.6,i%2?0x747b77:0x8a8e88);}for(let i=0;i<10;i++)addTree(-42+i*9,-28+(i%3)*8,true);
+  addSurfaceZone(-48,48,-48,48,.68,'GRAVEL SHOULDER');addRoad([new THREE.Vector3(-42,.15,42),new THREE.Vector3(-28,.25,30),new THREE.Vector3(-34,.55,14),new THREE.Vector3(-18,1,2),new THREE.Vector3(0,1.6,-7),new THREE.Vector3(18,2.1,-20),new THREE.Vector3(32,2.8,-38)],8,0x454e51,.78,'MOUNTAIN ASPHALT');addMountainTunnelAndGuardrails();for(let i=0;i<16;i++){const x=-44+(i*23%88),z=-44+(i*31%88);addRock(x,z,2.2+(i%3)*.6,i%2?0x747b77:0x8a8e88);}for(let i=0;i<10;i++)addTree(-42+i*9,-28+(i%3)*8,true);
  }else if(a.id==='city'){
   addRoad([new THREE.Vector3(-46,.05,0),new THREE.Vector3(-24,.05,0),new THREE.Vector3(0,.05,0),new THREE.Vector3(24,.05,0),new THREE.Vector3(46,.05,0)],13,0x353d44,.92,'CITY ASPHALT');addRoad([new THREE.Vector3(0,.05,46),new THREE.Vector3(0,.05,24),new THREE.Vector3(0,.05,0),new THREE.Vector3(0,.05,-24),new THREE.Vector3(0,.05,-46)],12,0x3d454c,.92,'CITY ASPHALT');
   const citySites:[number,number,number,number,number][]=[[-30,-32,9,9,18],[-17,-32,8,9,11],[17,-32,8,9,14],[30,-32,10,9,21],[-30,32,10,9,15],[-17,32,8,9,12],[17,32,8,9,19],[30,32,10,9,16],[-34,-16,8,10,13],[34,16,8,10,17]];

@@ -476,3 +476,11 @@
 - Root cause: the Rapier collision callback sampled only `carBody.linvel()` after `world.step(eventQueue)`. A hard contact can resolve velocity below the 5.6 m/s threshold within that same solver step, even though the car entered the contact at a valid crash speed. The update loop already stores `lastApproachSpeed` before the solve.
 - Collision severity now uses the maximum of post-solve speed and the last pre-solve approach speed, preserving meaningful impact force while avoiding loss of a valid high-speed collision. The smoke test now adds full vehicle/map/position/speed/impact telemetry to a result-timeout failure.
 - The same strict map, texture, physics-resource, desktop and mobile tests remain unchanged. Full CI rerun pending.
+
+
+## 2026-12-28 — Mountain tunnel and collidable guardrails; Forest/Ice tree scale correction
+
+- The Mountain Pass previously had an elevated terrain mesh, winding route and rocks but lacked the reference's defining road structures. Added a tunnel on the middle switchback with collidable side walls, roof and portal bands, three arch ribs and interior lights.
+- Added paired instanced guardrail meshes along both sides of the winding route, with a shared fixed Rapier body carrying per-section and support-post colliders. QA publishes counts and smoke asserts at least 40 guardrail sections, at least 80 rail/support colliders, and five tunnel structure colliders.
+- Reduced broadleaf crown scale in Forest to keep the chase camera and road visible. Moved Ice snow caps upward to overlap the pine tips and reduced their footprint so they no longer appear as detached cones.
+- Full TypeScript/production build and desktop/mobile browser smoke are pending. This remains arcade physics with terrain-contact force approximations, not a manufacturer-grade suspension system.
