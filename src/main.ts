@@ -221,8 +221,11 @@ if(def.kind==='sport') {
   m4.updateMatrixWorld(true);
   let bodyPaintMaterials=0;
   let hiddenLiveryMeshes=0;
+  let m4MeshCount=0, m4VisibleMeshCount=0;
+  const m4MeshNames:string[]=[];
   m4.traverse(object=>{
    if(!(object instanceof THREE.Mesh))return;
+   m4MeshCount++;m4MeshNames.push(object.name);
    object.userData.runtimeM4Asset=true;
    object.geometry=object.geometry.clone();
    const materials=Array.isArray(object.material)?object.material.map(material=>material.clone()):object.material.clone();
@@ -250,7 +253,24 @@ if(def.kind==='sport') {
   });
   game.dataset.carPaintMaterials=String(bodyPaintMaterials);
   game.dataset.carLiveryHidden=String(hiddenLiveryMeshes>0);
+  m4.traverse(object=>{if(object instanceof THREE.Mesh&&object.visible)m4VisibleMeshCount++;});
+  game.dataset.carMeshCount=String(m4MeshCount);
+  game.dataset.carVisibleMeshCount=String(m4VisibleMeshCount);
+  game.dataset.carMeshNames=m4MeshNames.join('|');
   root.add(m4);
+  root.updateMatrixWorld(true);
+  m4.updateMatrixWorld(true);
+  const m4WorldBounds=new THREE.Box3().setFromObject(m4);
+  const m4WorldSize=m4WorldBounds.getSize(new THREE.Vector3());
+  const m4WorldCenter=m4WorldBounds.getCenter(new THREE.Vector3());
+  const m4Corners:THREE.Vector3[]=[];
+  for(const x of [m4WorldBounds.min.x,m4WorldBounds.max.x])for(const y of [m4WorldBounds.min.y,m4WorldBounds.max.y])for(const z of [m4WorldBounds.min.z,m4WorldBounds.max.z])m4Corners.push(new THREE.Vector3(x,y,z).project(camera));
+  const m4Ndc={minX:Math.min(...m4Corners.map(p=>p.x)),maxX:Math.max(...m4Corners.map(p=>p.x)),minY:Math.min(...m4Corners.map(p=>p.y)),maxY:Math.max(...m4Corners.map(p=>p.y))};
+  game.dataset.carWorldBounds=[m4WorldCenter.x,m4WorldCenter.y,m4WorldCenter.z,m4WorldSize.x,m4WorldSize.y,m4WorldSize.z].map(v=>v.toFixed(2)).join(',');
+  game.dataset.carMeshNdc=[m4Ndc.minX,m4Ndc.maxX,m4Ndc.minY,m4Ndc.maxY].map(v=>v.toFixed(3)).join(',');
+  if(new URLSearchParams(location.search).has('qa')){
+   (window as any).__crashTestQA={scene,camera,renderer,carRoot:root,carMesh:m4};
+  }
   const engineBay=new THREE.Group();engineBay.position.set(0,.34,-1.58);engineBay.visible=false;
   const engineBlock=new THREE.Mesh(new THREE.BoxGeometry(1.12,.34,.9),mat(0x151d26,.55,.62));engineBlock.position.y=.02;engineBlock.castShadow=true;engineBay.add(engineBlock);
   const engineHead=new THREE.Mesh(new THREE.BoxGeometry(.82,.16,.66),mat(0x68747d,.46,.72));engineHead.position.set(0,.25,0);engineHead.castShadow=true;engineBay.add(engineHead);
@@ -827,10 +847,16 @@ function frame(now:number) {
   game.dataset.renderGeometries=String(renderer.info.memory.geometries);
   game.dataset.renderTextures=String(renderer.info.memory.textures);
   game.dataset.renderCalls=String(renderer.info.render.calls);
+  game.dataset.renderTriangles=String(renderer.info.render.triangles);
   game.dataset.platformPaused=String(platformPaused);
   game.dataset.cameraPosition=[camera.position.x,camera.position.y,camera.position.z].map(v=>v.toFixed(2)).join(',');
   const carScreen=carModel.root.position.clone().add(new THREE.Vector3(0,.5,0)).project(camera);
   game.dataset.carNdc=[carScreen.x.toFixed(3),carScreen.y.toFixed(3)].join(',');
+  const qaBounds=new THREE.Box3().setFromObject(carModel.root);
+  const qaPoints:THREE.Vector3[]=[];
+  for(const x of [qaBounds.min.x,qaBounds.max.x])for(const y of [qaBounds.min.y,qaBounds.max.y])for(const z of [qaBounds.min.z,qaBounds.max.z])qaPoints.push(new THREE.Vector3(x,y,z).project(camera));
+  game.dataset.carMeshNdc=[Math.min(...qaPoints.map(p=>p.x)),Math.max(...qaPoints.map(p=>p.x)),Math.min(...qaPoints.map(p=>p.y)),Math.max(...qaPoints.map(p=>p.y))].map(v=>v.toFixed(3)).join(',');
+  game.dataset.sceneChildren=String(scene.children.length);
   // Rapier set sizes expose live physics allocations for QA reset-soak assertions.
   game.dataset.physicsBodies=String(world.bodies.len());
   game.dataset.physicsColliders=String(world.colliders.len());

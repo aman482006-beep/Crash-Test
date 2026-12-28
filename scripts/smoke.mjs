@@ -136,6 +136,8 @@ try {
   await page.locator('#power').fill('100');
   await page.locator('#launch').click();
   await page.keyboard.down('w');await page.waitForTimeout(6500);await page.keyboard.up('w');
+  try { await page.waitForFunction(()=>document.querySelector('#result')?.classList.contains('show'),null,{timeout:12000}); }
+  catch { const debug=await page.locator('#game').evaluate(el=>({x:el.dataset.carX,y:el.dataset.carY,z:el.dataset.carZ,speed:el.dataset.carSpeed,elapsed:el.dataset.elapsed,impact:el.dataset.impactHandled,result:el.dataset.resultShown,destroyed:el.dataset.destroyed})); throw new Error('Seeded repeatability run did not reach visible results state: '+JSON.stringify(debug)); }
   const repeatedResult = await page.locator('#result').evaluate(el => el.classList.contains('show'));
   if (!repeatedResult) throw new Error('Seeded repeatability run did not reach the results state.');
   const desktopSecondScore = Number((await page.locator('#result-score').innerText()).replace(/,/g, ''));

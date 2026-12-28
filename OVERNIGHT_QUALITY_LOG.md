@@ -347,3 +347,10 @@
 - Browser pixel diagnostics showed the widened camera reduced the M4's visible screen area: the downsampled frame contained only a small number of blue body samples.
 - Tightened the chase offset and field of view to bring the M4 closer while retaining route context. QA now reports the car's projected screen position; smoke requires it to remain within the view frame and a minimum count of blue body samples in the rendered scene.
 - This is a visibility guardrail, not a photorealism benchmark. Full CI/preview capture pending.
+
+
+## 2026-12-28 — M4 mesh visibility telemetry and repeat-run timing fix
+
+- **Visual diagnosis:** Root-position projection alone is insufficient to prove the M4 model itself is on screen. Added QA-only visible/total M4 mesh counts, world-space GLB bounds, projected mesh bounds, scene child count and triangle telemetry. Expose read-only scene/camera/car objects on `window.__crashTestQA` in QA mode only so the browser can inspect the actual draw scene; no production access unless `?qa=1` is supplied.
+- **CI issue:** Run [52227985905](https://github.com/aman482006-beep/Crash-Test/actions/runs/52227985905) reached a first successful crash/result, but the second seeded repeatability run sampled the result overlay before its class became visible and failed. Add a bounded 12-second wait on that second result and include car/impact telemetry in any timeout. The score and destruction consistency assertions remain unchanged.
+- **Validation:** Run 114 for current camera/visibility checks and the next run for model mesh diagnostics/repeatability timing are pending.
