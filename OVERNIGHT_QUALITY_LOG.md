@@ -534,3 +534,9 @@
 - The first named-surface build failed TypeScript with a malformed Ice road coordinate introduced during the grip-value replacement. Corrected the missing closing parenthesis on the final road point.
 - Run 138 showed the texture source cache and arena-owned clone count were constant (16 source textures / 8 assets and 1 current clone), while renderer textures rose 7 → 11. The QA frame counter had been sampled before asynchronous map construction; an old-map frame could satisfy the wait during PBR loading. Moved the frame-counter baseline to after the new map ID/normal-map state is confirmed, then wait for the subsequent render sample.
 - Renderer leak tolerance, source-cache stability and owned-clone stability assertions are unchanged. Full build/browser verification pending.
+
+
+## 2026-12-28 — complete Ice road point array syntax
+
+- The first syntax correction closed the last `Vector3` call but left its enclosing points array open. The compiler then reported `src/main.ts(974,369): ',' expected`.
+- Closed the points array before the width argument, restoring the intended `addRoad(points, width, ...)` call. Build verification pending.
