@@ -428,3 +428,13 @@
 - Reordered the test to wait for the expected map ID and its local normal map (Neon remains the explicit procedural exception) before asserting the active selector class. This preserves all eight map selection checks and the material/terrain/camera/foliage assertions; no threshold is reduced.
 - Added missing Poly Haven Dirt CC0 attribution; the pinned build-time fetcher already includes the dirt diffuse and normal-map files and SHA-256 checks.
 - New full desktop/mobile CI run pending.
+
+
+## 2026-12-28 — industrial warehouses, shipping containers and city architecture
+
+- Added collidable industrial warehouse shells with sloped/raised roofs, metal roller doors, repeated shutter ribs, high clerestory windows, vents and amber trim. Added two heavy shipping containers with corrugated side ribs, end doors and lock bars. Their solid shells use fixed Rapier colliders; façade details are visual geometry.
+- Replaced the city's plain boxes with ten collidable tower shells and multi-level window grids, horizontal façade bands, rooftop aerials, plus sixteen streetlights and a marked multi-stripe crosswalk at the central intersection.
+- Moved the Coastal volcano from z=-60 (outside the playable ±49 world) to a visible in-bounds volcanic island at (28,-29), and updated its lava channels/plume coordinates. The cone/crater/lava remain scenery, not drivable or destructible physics objects.
+- Added map-level smoke assertions for three industrial warehouses, two containers, city building façades/streetlights, and in-bounds coastal volcano landmark. Existing terrain, PBR, collision, camera, driving, replay and foliage assertions remain.
+- **Visual limitation:** Buildings are still procedural mesh assemblies rather than photogrammetric assets. Real device frame time and camera collision around dense structures require physical-device review.
+- CI and preview validation pending.

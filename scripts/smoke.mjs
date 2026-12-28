@@ -69,6 +69,8 @@ try {
       map:el.dataset.mapId, vertices:Number(el.dataset.terrainVertices), triangles:Number(el.dataset.terrainTriangles),
       min:Number(el.dataset.terrainMin), max:Number(el.dataset.terrainMax), collider:el.dataset.terrainCollider,
       foliage:Number(el.dataset.biomeFoliageInstances||0), treeColliders:Number(el.dataset.biomeTreeColliders||0), volcano:el.dataset.volcanoLandmark,
+      warehouses:Number(el.dataset.industrialWarehouseCount||0),containers:Number(el.dataset.industrialContainerCount||0),
+      buildings:Number(el.dataset.cityBuildingCount||0),streetLamps:Number(el.dataset.cityStreetLampCount||0),
       textureAsset:el.dataset.terrainTextureAsset, normalMapped:el.dataset.terrainNormalMapped, loadedTextureAssets:Number(el.dataset.terrainTextureAssets),
       car:[Number(el.dataset.carX),Number(el.dataset.carY),Number(el.dataset.carZ)],
       camera:(el.dataset.cameraPosition||'').split(',').map(Number),
@@ -84,6 +86,9 @@ try {
   for(const [map,minRange] of [['desert',.7],['ice',1.5],['mountain',2.0],['forest',.45],['coastal',.6]]) {
     if(terrainRange(map)<minRange)throw new Error('Map '+map+' terrain relief was too flat: '+JSON.stringify(terrainProfiles.find(p=>p.map===map)));
   }
+  if(terrainProfiles.find(t=>t.map==='industrial')?.warehouses<3||terrainProfiles.find(t=>t.map==='industrial')?.containers<2)throw new Error('Industrial map is missing collidable warehouse/container scenery.');
+  if(terrainProfiles.find(t=>t.map==='city')?.buildings<8||terrainProfiles.find(t=>t.map==='city')?.streetLamps<12)throw new Error('City map is missing detailed building façades or streetlights.');
+  if(terrainProfiles.find(t=>t.map==='coastal')?.volcano!=='true')throw new Error('Coastal volcanic landmark was not built inside the map.');
   for (const map of ['ice','forest']) {
     const profile=terrainProfiles.find(item=>item.map===map);
     if(!profile||profile.foliage<120||profile.treeColliders!==profile.foliage) throw new Error(map+' biome is too sparse or its trees have no collision trunks: '+JSON.stringify(profile));
