@@ -97,7 +97,7 @@ try {
   await page.locator('#power').fill('100');
   await page.locator('#launch').click();
   await page.locator('#scene').click({position:{x:520,y:360}});
-  const startX=Number(await page.locator('#game').getAttribute('data-car-x'));const startZ=Number(await page.locator('#game').getAttribute('data-car-z'));if(startX> -30||startX< -47||startZ<20||startZ>36)throw new Error('Desert M4 spawn is not on the inward-facing canyon approach: x='+startX+' z='+startZ);await page.keyboard.down('w');
+  const startX=Number(await page.locator('#game').getAttribute('data-car-x'));const startZ=Number(await page.locator('#game').getAttribute('data-car-z'));if(Math.abs(startX)>5||startZ<10||startZ>18)throw new Error('Desert M4 spawn is not on the clear central packed-dirt approach: x='+startX+' z='+startZ);await page.keyboard.down('w');
   try {await page.waitForFunction(()=>Number(document.querySelector('#game')?.dataset.throttle)===1,{timeout:5000});}
   catch {const debug=await page.locator('#game').evaluate(e=>({throttle:e.dataset.throttle,launched:e.dataset.launched,focus:document.activeElement?.tagName,activeId:document.activeElement?.id}));throw new Error('W throttle input was not received: '+JSON.stringify(debug));}
   await page.waitForTimeout(6500);await page.keyboard.up('w');
