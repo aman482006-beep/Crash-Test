@@ -125,9 +125,9 @@ try {
     },expectedMapId,{timeout:12000});
     // Capture the frame counter only after the map has finished rebuilding.
     // A frame rendered while its PBR download was pending must not satisfy this.
-    const builtFrame=Number(await page.locator('#game').getAttribute('data-qa-sample')||0);
+    const builtFrame=Number(await page.locator('#game').getAttribute('data-render-sample')||0);
     await page.waitForFunction(previous=>{
-      return Number(document.querySelector('#game')?.dataset.qaSample||0)>previous;
+      return Number(document.querySelector('#game')?.dataset.renderSample||0)>previous;
     },builtFrame,{timeout:12000});
     if(!(await page.locator('[data-arena="'+index+'"]').getAttribute('class'))?.includes('active'))throw new Error('Arena '+expectedMapId+' did not become active during resource soak.');
   };

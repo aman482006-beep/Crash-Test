@@ -1316,6 +1316,9 @@ function frame(now:number) {
   for(const x of [qaBounds.min.x,qaBounds.max.x])for(const y of [qaBounds.min.y,qaBounds.max.y])for(const z of [qaBounds.min.z,qaBounds.max.z])qaPoints.push(new THREE.Vector3(x,y,z).project(camera));
   game.dataset.carMeshNdc=[Math.min(...qaPoints.map(p=>p.x)),Math.max(...qaPoints.map(p=>p.x)),Math.min(...qaPoints.map(p=>p.y)),Math.max(...qaPoints.map(p=>p.y))].map(v=>v.toFixed(3)).join(',');
   game.dataset.sceneChildren=String(scene.children.length);
+  // This counter is written only after renderer.render(); unlike qaSample it
+  // cannot be satisfied by buildArena's synchronous telemetry publication.
+  game.dataset.renderSample=String(qaFrame);
   // Rapier set sizes expose live physics allocations for QA reset-soak assertions.
   game.dataset.physicsBodies=String(world.bodies.len());
   game.dataset.physicsColliders=String(world.colliders.len());

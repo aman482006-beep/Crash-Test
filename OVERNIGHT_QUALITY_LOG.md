@@ -547,3 +547,10 @@
 - Source review found a broad string-replacement collision in the new preset commit: Industrial's `.95` was subsequently matched as a `.9` prefix and became `15`, while City remained `.9`. Neon also retained `.9` despite using the Dry Asphalt base preset.
 - Corrected the arena-level floor/terrain collider friction values to Industrial Concrete `.95`, City Dry Asphalt `1.0`, and Neon Dry Asphalt `1.0`. The named surface zones/preset table are unchanged.
 - The run against the prior commit is not acceptance evidence for these corrected base collider values. Fresh CI pending.
+
+
+## 2026-12-28 — distinguish constructed maps from rendered maps in GPU warm-up
+
+- Run 141 timed out in the new map warm-up wait. Source inspection showed why: `qaSample` increments in both `buildArena()/publishQAPhysicsTelemetry()` and in the frame render loop. Capturing the previous value after build could still be satisfied by a synchronous construction sample, not a rendered frame.
+- Added a separate `renderSample` counter that advances only in the QA block after `renderer.render(scene,camera)`. The resource soak now captures and awaits this render-only counter after every map build, ensuring the selected map's new material has actually been rendered before moving on.
+- No resource thresholds, surface values, collision rules, or score tolerances are changed. CI pending.
