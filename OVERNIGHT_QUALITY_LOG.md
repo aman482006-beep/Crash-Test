@@ -577,3 +577,12 @@
 - QA now publishes the number of processed shell vertices and actual maximum displacement; desktop smoke requires >1,000 vertices and a maximum <= .8 world units. This ensures the damage operation actually processes the model and stays inside the intended envelope.
 - The report button failure showed a visible rectangle but omitted the Playwright action error and pointer hit target. Its failure diagnostic now records the click exception, elementFromPoint result and ancestor chain. A normal pointer click and clipboard assertions remain required; no force-click bypass was added.
 - Full CI pending.
+
+
+## 2026-12-28 12:56 IST — separate crash-result timing from M4 damage assertions
+
+- **Fresh evidence:** Branch head at start of this run was `3dca0407c67faa1944feb63f87040359b54290a1`. Actions run [52245968653](https://github.com/aman482006-beep/Crash-Test/actions/runs/52245968653) passed dependency installation, TypeScript/Vite production build and Chromium installation, then failed the desktop smoke result wait. Its failure telemetry showed `impact=true` and `result=true`, but the visible `#result.show` predicate timed out at 5 seconds; no screenshot files were produced. Vercel deployment `dpl_3g6TosYAZrxyqLTeY9rNgofG52ic` for this head is READY, but the failed smoke means it is not eligible for stable promotion.
+- **Change made:** Increased the bounded result-overlay wait to 8 seconds to accommodate the 2.7-second replay deadline when impact occurs near the end of the 6.5-second drive window. Separated the M4 deformation assertions from the wait's catch block so a real damage failure is no longer swallowed and misreported as a generic result timeout. Timeout diagnostics now include replay remaining time, result deadline, RAF activity and platform pause state. The visible-result, actual deformation, screenshot, report-copy and downstream assertions remain required; no assertion was removed or bypassed.
+- **Commit:** `3a7e96e38ceee48ddbca0607bef770742a52afcc` (smoke-test diagnostics/timing only).
+- **Verification:** New CI has been triggered by the branch push; build, desktop/mobile smoke, screenshot evidence and Playables packaging are pending. No gameplay pass is claimed.
+- **Risks:** This is a test-harness timing/diagnostic correction, not a gameplay fix. If the result overlay still misses the 8-second bound, inspect replay scheduling, RAF/pause telemetry and the actual overlay class transition before making further changes. Headless Chromium does not establish physical-device frame pacing or mobile GPU behaviour.
