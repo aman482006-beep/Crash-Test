@@ -43,14 +43,14 @@ const cars:CarDef[] = [
  {id:'bus',name:'CITY BUS',kind:'bus',color:0x42cdbf,mass:4200,power:.72,grip:.7,width:2.35,length:6.2,wheel:.46}
 ];
 const arenas:ArenaDef[] = [
- {id:'industrial',name:'INDUSTRIAL TEST LAB',subtitle:'CONCRETE / CRASH BARRIERS / RAMPS',icon:'🏭',floor:0x777b7f,wall:0xaab0b6,sky:0x202b38,accent:0xff8050,friction:15},
+ {id:'industrial',name:'INDUSTRIAL TEST LAB',subtitle:'CONCRETE / CRASH BARRIERS / RAMPS',icon:'🏭',floor:0x777b7f,wall:0xaab0b6,sky:0x202b38,accent:0xff8050,friction:.95},
  {id:'desert',name:'DESERT RANGE',subtitle:'SAND / DUNES / ROCKY QUARRY',icon:'🏜️',floor:0xb68a56,wall:0x9a6946,sky:0xc98c5b,accent:0xe3b46f,friction:.45},
  {id:'ice',name:'SNOW & ICE FIELD',subtitle:'FROZEN LAKE / LOW-GRIP TEST',icon:'❄️',floor:0xb7d5e5,wall:0xe5f4f8,sky:0x789db6,accent:0x65cbe9,friction:.4},
  {id:'coastal',name:'COASTAL ISLAND',subtitle:'ASPHALT / BEACH / CLIFF ROADS',icon:'🏝️',floor:0x9d9b82,wall:0x758c99,sky:0x6b9db9,accent:0x4eb3c8,friction:.6},
  {id:'mountain',name:'MOUNTAIN PASS',subtitle:'ELEVATION / SWITCHBACKS / TUNNELS',icon:'⛰️',floor:0x717b7a,wall:0x8d9798,sky:0x829cb1,accent:0x9cae90,friction:.7},
- {id:'city',name:'DOWNTOWN CITY',subtitle:'URBAN ROADS / TRAFFIC / BREAKABLES',icon:'🏙️',floor:0x424a52,wall:0x76828b,sky:0x253547,accent:0xffa46c,friction:.9},
+ {id:'city',name:'DOWNTOWN CITY',subtitle:'URBAN ROADS / TRAFFIC / BREAKABLES',icon:'🏙️',floor:0x424a52,wall:0x76828b,sky:0x253547,accent:0xffa46c,friction:1},
  {id:'forest',name:'FOREST / OFF-ROAD QUARRY',subtitle:'MUD / LOGS / BOULDERS / ROUGH TERRAIN',icon:'🌲',floor:0x53624a,wall:0x776a4d,sky:0x718b83,accent:0x9b8c62,friction:.6},
- {id:'neon',name:'NEON GRID',subtitle:'AFTER-DARK DRIFT & IMPACT ARENA',icon:'🌃',floor:0x171a31,wall:0x6662b2,sky:0x090d22,accent:0x9a8cff,friction:.9}
+ {id:'neon',name:'NEON GRID',subtitle:'AFTER-DARK DRIFT & IMPACT ARENA',icon:'🌃',floor:0x171a31,wall:0x6662b2,sky:0x090d22,accent:0x9a8cff,friction:1}
 ];
 
 const app = document.querySelector<HTMLDivElement>('#app')!;

@@ -540,3 +540,10 @@
 
 - The first syntax correction closed the last `Vector3` call but left its enclosing points array open. The compiler then reported `src/main.ts(974,369): ',' expected`.
 - Closed the points array before the width argument, restoring the intended `addRoad(points, width, ...)` call. Build verification pending.
+
+
+## 2026-12-28 — correct arena base collider grip values
+
+- Source review found a broad string-replacement collision in the new preset commit: Industrial's `.95` was subsequently matched as a `.9` prefix and became `15`, while City remained `.9`. Neon also retained `.9` despite using the Dry Asphalt base preset.
+- Corrected the arena-level floor/terrain collider friction values to Industrial Concrete `.95`, City Dry Asphalt `1.0`, and Neon Dry Asphalt `1.0`. The named surface zones/preset table are unchanged.
+- The run against the prior commit is not acceptance evidence for these corrected base collider values. Fresh CI pending.
