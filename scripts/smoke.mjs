@@ -5,11 +5,12 @@ const errors = [];
 async function measureSceneVariation(page) {
   return page.locator('#scene').evaluate(async canvas=>{
     const image=new Image();image.src=canvas.toDataURL('image/png');await image.decode();
-    const sample=document.createElement('canvas');sample.width=64;sample.height=40;
+    const sample=document.createElement('canvas');sample.width=128;sample.height=80;
     const context=sample.getContext('2d');if(!context)throw new Error('2D canvas not available for scene inspection.');
-    context.drawImage(image,0,0,64,40);const pixels=context.getImageData(0,0,64,40).data;
-    const unique=new Set();for(let y=0;y<40;y+=2)for(let x=0;x<64;x+=2){const i=(y*64+x)*4;unique.add(pixels[i]+','+pixels[i+1]+','+pixels[i+2]);}
-    return unique.size;
+    context.drawImage(image,0,0,128,80);const pixels=context.getImageData(0,0,128,80).data;
+    const unique=new Set();let bluePixels=0;
+    for(let y=0;y<80;y+=2)for(let x=0;x<128;x+=2){const i=(y*128+x)*4,r=pixels[i],g=pixels[i+1],b=pixels[i+2];unique.add(r+','+g+','+b);if(b>r+18&&b>g+8)bluePixels++;}
+    return {unique:unique.size,bluePixels};
   });
 }
 
@@ -102,7 +103,10 @@ try {
   await page.waitForFunction(()=>document.querySelector('#result')?.classList.contains('show'),null,{timeout:5000});
   const resultVisible = await page.locator('#result').evaluate(el => el.classList.contains('show'));
   const sceneVariation = await measureSceneVariation(page);
-  if(sceneVariation<45)throw new Error('Rendered scene is visually too uniform; only '+sceneVariation+' sampled colours were found.');
+  if(sceneVariation.unique<45)throw new Error('Rendered scene is visually too uniform; only '+sceneVariation.unique+' sampled colours were found.');
+  const carView=await page.locator('#game').evaluate(el=>({ndc:(el.dataset.carNdc||'').split(',').map(Number)}));
+  if(carView.ndc.length!==2||!carView.ndc.every(Number.isFinite)||Math.abs(carView.ndc[0])>.92||Math.abs(carView.ndc[1])>.92)throw new Error('BMW M4 is outside the visible camera frame: '+JSON.stringify(carView));
+  if(sceneVariation.bluePixels<25)throw new Error('BMW M4 blue body is not sufficiently visible in the 3D scene capture: '+JSON.stringify(sceneVariation));
   await saveSceneCanvas(page, 'smoke-test.png');
   const resultCopy = await page.locator('#result-copy').innerText();
   if (resultVisible && /^0 objects moved/.test(resultCopy)) {

@@ -818,7 +818,7 @@ function frame(now:number) {
  updatePhysics(dt);
  const p=carModel.root.position;
  const speedNow=carBody?Math.hypot(carBody.linvel().x,carBody.linvel().y,carBody.linvel().z):0;
- if(impactHandled&&now<replayUntil){const front=(now-replayStarted)/(replayUntil-replayStarted)<.5,forward=new THREE.Vector3(0,0,-1).applyQuaternion(carModel.root.quaternion),shot=p.clone().addScaledVector(forward,front?7.5:-8.5);shot.y+=front?2.3:3;camera.position.lerp(shot,1-Math.pow(.001,dt));camera.fov=THREE.MathUtils.damp(camera.fov,front?40:43,4,dt);camera.updateProjectionMatrix();camera.lookAt(p.x,p.y+.55,p.z);$('objective').innerHTML='<i></i><span>CRASH REPLAY</span> '+(front?'FRONT IMPACT VIEW':'REAR IMPACT VIEW');}else{const desired=new THREE.Vector3(p.x+7.5+steering*.28,p.y+12,p.z+24+Math.min(2.8,speedNow*.055));camera.position.lerp(desired,1-Math.pow(.001,dt));const targetFov=50+Math.min(5,speedNow*.16);camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,3.2,dt);camera.updateProjectionMatrix();camera.lookAt(p.x,p.y+2.6,p.z-8);}
+ if(impactHandled&&now<replayUntil){const front=(now-replayStarted)/(replayUntil-replayStarted)<.5,forward=new THREE.Vector3(0,0,-1).applyQuaternion(carModel.root.quaternion),shot=p.clone().addScaledVector(forward,front?7.5:-8.5);shot.y+=front?2.3:3;camera.position.lerp(shot,1-Math.pow(.001,dt));camera.fov=THREE.MathUtils.damp(camera.fov,front?40:43,4,dt);camera.updateProjectionMatrix();camera.lookAt(p.x,p.y+.55,p.z);$('objective').innerHTML='<i></i><span>CRASH REPLAY</span> '+(front?'FRONT IMPACT VIEW':'REAR IMPACT VIEW');}else{const desired=new THREE.Vector3(p.x+3.5+steering*.3,p.y+7.8,p.z+16.5+Math.min(2.1,speedNow*.045));camera.position.lerp(desired,1-Math.pow(.001,dt));const targetFov=43+Math.min(4,speedNow*.13);camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,3.4,dt);camera.updateProjectionMatrix();camera.lookAt(p.x,p.y+2.7,p.z-5.5);}
  if(shake>0){camera.position.x+=(Math.random()-.5)*shake*.3;camera.position.y+=(Math.random()-.5)*shake*.23;}
  if(impactFlash>0)renderer.toneMappingExposure=1.1+impactFlash*.3;else renderer.toneMappingExposure=1.1;
  renderer.render(scene,camera);
@@ -829,6 +829,8 @@ function frame(now:number) {
   game.dataset.renderCalls=String(renderer.info.render.calls);
   game.dataset.platformPaused=String(platformPaused);
   game.dataset.cameraPosition=[camera.position.x,camera.position.y,camera.position.z].map(v=>v.toFixed(2)).join(',');
+  const carScreen=carModel.root.position.clone().add(new THREE.Vector3(0,.5,0)).project(camera);
+  game.dataset.carNdc=[carScreen.x.toFixed(3),carScreen.y.toFixed(3)].join(',');
   // Rapier set sizes expose live physics allocations for QA reset-soak assertions.
   game.dataset.physicsBodies=String(world.bodies.len());
   game.dataset.physicsColliders=String(world.colliders.len());

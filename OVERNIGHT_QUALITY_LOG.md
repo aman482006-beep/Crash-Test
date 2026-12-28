@@ -340,3 +340,10 @@
 - Fixed result overlay timing assertion to wait for the visible results state instead of sampling the CSS class one frame too early. Added a sampled pixel-colour diversity check to reject nearly uniform 3D captures.
 - CI/deployment validation pending.
 - Limitation unchanged: procedural textures and a 65x65 grid are game-optimized approximations, not photo-scanned real terrain or real-world PBR scans; suspension and M4 deformation remain simplified approximations.
+
+
+## 2026-12-28 — M4 camera prominence regression gate
+
+- Browser pixel diagnostics showed the widened camera reduced the M4's visible screen area: the downsampled frame contained only a small number of blue body samples.
+- Tightened the chase offset and field of view to bring the M4 closer while retaining route context. QA now reports the car's projected screen position; smoke requires it to remain within the view frame and a minimum count of blue body samples in the rendered scene.
+- This is a visibility guardrail, not a photorealism benchmark. Full CI/preview capture pending.
