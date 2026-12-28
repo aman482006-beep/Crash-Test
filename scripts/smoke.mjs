@@ -1,6 +1,15 @@
 import { chromium } from 'playwright';
+import { writeFileSync } from 'node:fs';
 
 const errors = [];
+async function saveSceneCanvas(page, path) {
+  const dataUrl = await page.locator('#scene').evaluate(canvas => canvas.toDataURL('image/png'));
+  const prefix = 'data:image/png;base64,';
+  if (typeof dataUrl !== 'string' || !dataUrl.startsWith(prefix) || dataUrl.length < 12000) {
+    throw new Error('WebGL scene canvas did not produce a complete PNG frame.');
+  }
+  writeFileSync(path, Buffer.from(dataUrl.slice(prefix.length), 'base64'));
+}
 const browser = await chromium.launch({
   headless: true,
   args: ['--no-sandbox', '--enable-webgl', '--use-gl=angle', '--use-angle=swiftshader', '--disable-dev-shm-usage']
@@ -32,7 +41,21 @@ try {
   if (await page.locator('.mobile-steer').isVisible()) throw new Error('Touch steering is visible on a desktop device.');
   await page.locator('#start').click();
   for (let i=0;i<carCount;i++) { await page.locator('[data-car="'+i+'"]').click(); if(!(await page.locator('[data-car="'+i+'"]').getAttribute('class'))?.includes('active')) throw new Error('Vehicle selection failed for index '+i); }
-  for (let i=0;i<arenaCount;i++) { await page.locator('[data-arena="'+i+'"]').click(); if(!(await page.locator('[data-arena="'+i+'"]').getAttribute('class'))?.includes('active')) throw new Error('Arena selection failed for index '+i); }
+  const terrainProfiles = [];
+  for (let i=0;i<arenaCount;i++) {
+    await page.locator('[data-arena="'+i+'"]').click();
+    if(!(await page.locator('[data-arena="'+i+'"]').getAttribute('class'))?.includes('active')) throw new Error('Arena selection failed for index '+i);
+    const terrain = await page.locator('#game').evaluate(el => ({
+      map:el.dataset.mapId, vertices:Number(el.dataset.terrainVertices), triangles:Number(el.dataset.terrainTriangles),
+      min:Number(el.dataset.terrainMin), max:Number(el.dataset.terrainMax), collider:el.dataset.terrainCollider
+    }));
+    if(terrain.collider!=='true'||terrain.vertices<4000||terrain.triangles<8000||!Number.isFinite(terrain.min)||!Number.isFinite(terrain.max)) throw new Error('Map '+i+' did not build a terrain mesh and Rapier trimesh collider: '+JSON.stringify(terrain));
+    terrainProfiles.push(terrain);
+  }
+  const terrainRange = id => {const t=terrainProfiles.find(p=>p.map===id);return t?t.max-t.min:0;};
+  for(const [map,minRange] of [['desert',.7],['ice',1.5],['mountain',2.0],['forest',.45],['coastal',.6]]) {
+    if(terrainRange(map)<minRange)throw new Error('Map '+map+' terrain relief was too flat: '+JSON.stringify(terrainProfiles.find(p=>p.map===map)));
+  }
   // Rebuilding arenas repeatedly must not retain each arena's CanvasTexture.
   for (let i=0;i<arenaCount;i++) await page.locator('[data-arena="'+i+'"]').click();
   await page.waitForTimeout(700);
@@ -61,12 +84,11 @@ try {
   catch {const debug=await page.locator('#game').evaluate(e=>({throttle:e.dataset.throttle,launched:e.dataset.launched,focus:document.activeElement?.tagName,activeId:document.activeElement?.id}));throw new Error('W throttle input was not received: '+JSON.stringify(debug));}
   await page.waitForTimeout(6500);await page.keyboard.up('w');
   const endZ=Number(await page.locator('#game').getAttribute('data-car-z'));if(!(endZ<startZ-1))throw new Error('Throttle failed to move the BMW forward before impact. start='+startZ+' end='+endZ);
+  const wheelTelemetry=await page.locator('#game').evaluate(el=>({samples:Number(el.dataset.wheelSurfaceSamples),grip:Number(el.dataset.wheelGrip),rolling:Number(el.dataset.rollingResistance)}));
+  if(wheelTelemetry.samples!==4||!Number.isFinite(wheelTelemetry.grip)||!Number.isFinite(wheelTelemetry.rolling))throw new Error('Four-wheel surface contact sampling did not run during driving: '+JSON.stringify(wheelTelemetry));
 
   const resultVisible = await page.locator('#result').evaluate(el => el.classList.contains('show'));
-  // The Playgama mock injects font faces that can remain pending under offline headless Chromium.
-  // Use a screenshot-only system-font override so Playwright's document.fonts.ready gate cannot stall capture.
-  // Gameplay assertions and the live page styling are unchanged; this affects only the saved QA screenshot.
-  await page.screenshot({ path: 'smoke-test.png', fullPage: false, animations: 'disabled', caret: 'hide', timeout: 60000, style: '*,*::before,*::after{font-family:Arial,sans-serif!important;font-synthesis:none!important}' });
+  await saveSceneCanvas(page, 'smoke-test.png');
   const resultCopy = await page.locator('#result-copy').innerText();
   if (resultVisible && /^0 objects moved/.test(resultCopy)) {
     const debug = await page.locator('#game').evaluate(el => ({ z: el.dataset.carZ, speed: el.dataset.carSpeed, approach: el.dataset.lastApproach, kickCount: el.dataset.targetKickCount, destroyed: el.dataset.destroyed }));
@@ -158,7 +180,7 @@ try {
   if (!Number.isFinite(impactPhysics.sparks) || impactPhysics.sparks < 10 || impactPhysics.sparks > 24) throw new Error('Impact visual burst count was outside the expected 10–24 range: '+JSON.stringify(impactPhysics));
   if (impactPhysics.bodies > physicsBaseline.bodies + 3 || impactPhysics.colliders > physicsBaseline.colliders + 3) throw new Error('Cosmetic impact sparks entered Rapier physics; expected at most two detachable vehicle parts above baseline: '+JSON.stringify({baseline:physicsBaseline,impact:impactPhysics}));
   if (mobileErrors.length) throw new Error('Mobile browser runtime errors: '+mobileErrors.join(' | '));
-  await mobilePage.screenshot({ path: 'smoke-test-mobile.png', fullPage: false });
+  await saveSceneCanvas(mobilePage, 'smoke-test-mobile.png');
   // The result screen's Change Test action must bring the hidden selectors back.
   await mobilePage.locator('#change').click();
   if (await mobilePage.locator('#result').evaluate(el => el.classList.contains('show'))) throw new Error('Change Test did not close the result report.');
