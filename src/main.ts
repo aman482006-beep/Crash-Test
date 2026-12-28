@@ -76,7 +76,7 @@ type TerrainTextureSet={map:THREE.Texture;normal?:THREE.Texture};
 const terrainTextureCache=new Map<string,TerrainTextureSet>();
 const terrainTextureLoads=new Map<string,Promise<void>>();
 const terrainAssetByArena:Record<string,string>={industrial:'asphalt_02',city:'pavement_02',desert:'sand_02',ice:'snow_02',coastal:'forrest_ground_01',mountain:'gravel_road',forest:'mud_forest'};
-const roadAssetsByArena:Record<string,string[]>={industrial:['asphalt_02'],city:['asphalt_02'],desert:['dirt'],ice:['asphalt_02'],coastal:['asphalt_02'],mountain:['asphalt_02'],forest:['dirt'],neon:[]};
+const roadAssetsByArena:Record<string,string[]>={industrial:['asphalt_02'],city:['asphalt_02'],desert:['dirt'],ice:['snow_02'],coastal:['asphalt_02','sand_02'],mountain:['asphalt_02'],forest:['mud_forest'],neon:[]};
 function cloneTerrainTexture(texture:THREE.Texture,repeatX=1,repeatY=1){
  const clone=texture.clone();clone.wrapS=THREE.RepeatWrapping;clone.wrapT=THREE.RepeatWrapping;clone.repeat.set(repeatX,repeatY);clone.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());clone.needsUpdate=true;return clone;
 }
@@ -421,7 +421,7 @@ function addRoad(points:THREE.Vector3[],width:number,color:number,friction:numbe
   if(i<points.length-1){const n=i*2;indices.push(n,n+2,n+1,n+1,n+2,n+3);}
  }
  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geometry.setIndex(indices);geometry.computeVertexNormals();
- const low=label.toLowerCase(),assetId=low.includes('dirt')||low.includes('packed')?'dirt':low.includes('gravel')?'gravel_road':'asphalt_02';
+ const low=label.toLowerCase(),assetId=low.includes('mud')?'mud_forest':low.includes('ice')||low.includes('snow')?'snow_02':low.includes('sand')?'sand_02':low.includes('dirt')||low.includes('packed')?'dirt':low.includes('gravel')?'gravel_road':'asphalt_02';
  const maps=terrainTextureSet(assetId,1,1);
  const material=new THREE.MeshStandardMaterial({color:maps?0xffffff:color,map:maps?.map??null,normalMap:maps?.normal??null,normalScale:new THREE.Vector2(.32,.32),roughness:.88,side:THREE.DoubleSide});
  const mesh=new THREE.Mesh(geometry,material);mesh.receiveShadow=true;mesh.userData.runtimeTerrainTexture=Boolean(maps);mesh.userData.terrainAsset=maps?assetId:'procedural';scene.add(mesh);arenaMeshes.push(mesh);
@@ -433,6 +433,102 @@ function spawnBarrel(x:number,z:number,color:number){const body=world.createRigi
 function addTree(x:number,z:number,pine=true){const h=pine?2.3:3,trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16,.24,h,8),mat(0x674b35,.95));trunk.position.set(x,h/2,z);trunk.castShadow=true;scene.add(trunk);arenaMeshes.push(trunk);const body=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,h/2,z));world.createCollider(RAPIER.ColliderDesc.cylinder(h/2,.22).setFriction(.82),body);addArenaBody(body);for(let i=0;i<(pine?3:1);i++){const crown=new THREE.Mesh(pine?new THREE.ConeGeometry(1.15-i*.16,1.9,7):new THREE.SphereGeometry(1.05,8,6),mat(pine?0x28543d:0x3f7748,.96));crown.position.set(x,h+i*.7,z);crown.castShadow=true;scene.add(crown);arenaMeshes.push(crown);}}
 function addRock(x:number,z:number,size:number,color:number){const mesh=new THREE.Mesh(new THREE.DodecahedronGeometry(size,0),mat(color,.98));mesh.position.set(x,size*.35,z);mesh.scale.set(1,.68,.9);mesh.castShadow=true;scene.add(mesh);arenaMeshes.push(mesh);const body=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,size*.35,z));world.createCollider(RAPIER.ColliderDesc.cuboid(size*.8,size*.55,size*.8).setFriction(.85),body);addArenaBody(body);}
 function addPalm(x:number,z:number){const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.13,.23,3.2,7),mat(0x8a6541,.95));trunk.position.set(x,1.6,z);trunk.rotation.z=.08;trunk.castShadow=true;scene.add(trunk);arenaMeshes.push(trunk);const body=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,1.6,z));world.createCollider(RAPIER.ColliderDesc.cylinder(1.6,.18).setFriction(.8),body);addArenaBody(body);for(let i=0;i<6;i++){const leaf=new THREE.Mesh(new THREE.ConeGeometry(.22,2.7,5),mat(0x31744a,.95));leaf.position.set(x+Math.cos(i*Math.PI/3),3.15,z+Math.sin(i*Math.PI/3));leaf.rotation.z=-Math.PI/2+Math.sin(i*Math.PI/3)*.45;leaf.castShadow=true;scene.add(leaf);arenaMeshes.push(leaf);}}
+
+function addBiomeTreeBelt(id:'ice'|'forest'){
+ const route:[number,number,number][]=id==='ice'
+  ?[[-40,34,.05],[-24,18,.05],[-8,10,.05],[8,-2,.05],[24,-18,.05],[39,-37,.05]]
+  :[[-42,38,.06],[-26,20,.06],[-10,26,.08],[4,8,.12],[20,-4,.06],[34,-24,.1],[42,-40,.1]];
+ const capacity=260;
+ const trunks=new THREE.InstancedMesh(new THREE.CylinderGeometry(1,1,1,7),mat(id==='ice'?0x554637:0x503724,.98),capacity);
+ const pines=new THREE.InstancedMesh(new THREE.ConeGeometry(1,2.8,7),mat(id==='ice'?0x234a3a:0x254b2c,.98),capacity);
+ const broadleaf=new THREE.InstancedMesh(new THREE.SphereGeometry(1,8,6),mat(0x315b35,.98),capacity);
+ const snowCaps=id==='ice'?new THREE.InstancedMesh(new THREE.ConeGeometry(1,1.7,7),mat(0xe5f0f4,.98),capacity):null;
+ const colliderBody=world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+ const dummy=new THREE.Object3D();
+ let treeCount=0,pineCount=0,broadCount=0,snowCount=0,seed=id==='ice'?0x71f43a:0x35a1d7;
+ const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/0x100000000;};
+ for(let row=-8;row<=8;row++)for(let col=-8;col<=8;col++){
+  const x=col*5.6+(random()-.5)*2.5,z=row*5.6+(random()-.5)*2.5;
+  if(Math.abs(x)>46||Math.abs(z)>46)continue;
+  const routeDistance=closestRouteProfile(x,z,route).distance;
+  if(routeDistance<(id==='ice'?8.6:8.1))continue;
+  const spawn=id==='ice'?[-24,18]:[-26,20];
+  if(Math.hypot(x-spawn[0],z-spawn[1])<10.5)continue;
+  const ground=terrainHeightAt(id,x,z);
+  const trunkHeight=(id==='ice'?4.2:3.4)+random()*(id==='ice'?1.7:2.3);
+  const trunkRadius=.14+random()*.075;
+  dummy.position.set(x,ground+trunkHeight*.5,z);
+  dummy.rotation.set(0,random()*Math.PI*2,0);
+  dummy.scale.set(trunkRadius,trunkHeight,trunkRadius);
+  dummy.updateMatrix();
+  trunks.setMatrixAt(treeCount,dummy.matrix);
+  world.createCollider(RAPIER.ColliderDesc.cylinder(trunkHeight*.5,trunkRadius*1.18).setTranslation(x,ground+trunkHeight*.5,z).setFriction(.84),colliderBody);
+  treeCount++;
+  const pine=id==='ice'||random()>.43;
+  if(pine){
+   const crownScale=.92+random()*.38;
+   dummy.position.set(x,ground+trunkHeight+1.15,z);
+   dummy.rotation.set(0,random()*Math.PI*2,0);
+   dummy.scale.set(crownScale,1.6+random()*.35,crownScale);
+   dummy.updateMatrix();
+   pines.setMatrixAt(pineCount,dummy.matrix);
+   pineCount++;
+   if(snowCaps){
+    dummy.position.y=ground+trunkHeight+2.42;
+    dummy.scale.set(crownScale*.76,.75,crownScale*.76);
+    dummy.updateMatrix();
+    snowCaps.setMatrixAt(snowCount,dummy.matrix);
+    snowCount++;
+   }
+  }else{
+   const crownScale=1.25+random()*.55;
+   dummy.position.set(x,ground+trunkHeight+.58,z);
+   dummy.rotation.set(random()*.12,random()*Math.PI*2,random()*.12);
+   dummy.scale.set(crownScale,1.05+random()*.38,crownScale);
+   dummy.updateMatrix();
+   broadleaf.setMatrixAt(broadCount,dummy.matrix);
+   broadCount++;
+  }
+ }
+ trunks.count=treeCount;pines.count=pineCount;broadleaf.count=broadCount;
+ for(const mesh of [trunks,pines,broadleaf,snowCaps].filter((m):m is THREE.InstancedMesh=>Boolean(m))){
+  mesh.instanceMatrix.needsUpdate=true;
+  mesh.computeBoundingSphere();
+  mesh.castShadow=true;mesh.receiveShadow=true;
+  scene.add(mesh);arenaMeshes.push(mesh);
+ }
+ addArenaBody(colliderBody);
+ $('game').dataset.biomeFoliageInstances=String(treeCount);
+ $('game').dataset.biomeTreeColliders=String(colliderBody.numColliders());
+ $('game').dataset.biomePineInstances=String(pineCount);
+ $('game').dataset.biomeBroadleafInstances=String(broadCount);
+}
+
+function addVolcanicCoastLandmark(){
+ const center=new THREE.Vector3(6,12.3,-60);
+ const cone=new THREE.Mesh(new THREE.ConeGeometry(19,24.6,32,5),mat(0x272b2b,.99,.02));
+ cone.position.copy(center);cone.rotation.y=.17;cone.castShadow=true;scene.add(cone);arenaMeshes.push(cone);
+ const crater=new THREE.Mesh(new THREE.TorusGeometry(3.1,.42,10,40),mat(0x17191a,.98,.02));
+ crater.rotation.x=Math.PI/2;crater.position.set(center.x,24.25,center.z);scene.add(crater);arenaMeshes.push(crater);
+ const craterGlow=new THREE.Mesh(new THREE.CircleGeometry(2.75,32),new THREE.MeshStandardMaterial({color:0x9b3215,emissive:0xd83d08,emissiveIntensity:1.6,roughness:.55,side:THREE.DoubleSide}));
+ craterGlow.rotation.x=-Math.PI/2;craterGlow.position.set(center.x,24.22,center.z);scene.add(craterGlow);arenaMeshes.push(craterGlow);
+ const lavaMaterial=new THREE.MeshStandardMaterial({color:0xff6728,emissive:0xff3508,emissiveIntensity:2.1,roughness:.38,metalness:.02});
+ const lavaPaths=[
+  [[6,23.7,-60],[8.5,20.5,-58.8],[10,16.4,-57.5],[13,11.2,-56],[16,4.5,-54.8],[18,.35,-54]],
+  [[4.4,23.8,-60],[2,20,-60.8],[-1,15.7,-61.8],[-4,9.2,-62.8],[-7,.3,-64]],
+  [[8,23.5,-61],[11,20,-63],[14,15,-65],[17,8,-67],[20,.3,-69]]
+ ];
+ for(const path of lavaPaths){
+  const curve=new THREE.CatmullRomCurve3(path.map(p=>new THREE.Vector3(p[0],p[1],p[2])));
+  const flow=new THREE.Mesh(new THREE.TubeGeometry(curve,28,.11,6,false),lavaMaterial);
+  flow.castShadow=false;scene.add(flow);arenaMeshes.push(flow);
+ }
+ const plume=new THREE.Mesh(new THREE.SphereGeometry(3.4,10,8),new THREE.MeshStandardMaterial({color:0x555657,roughness:1,transparent:true,opacity:.38,depthWrite:false}));
+ plume.position.set(center.x+1.2,29,center.z);plume.scale.set(1,1.8,1);scene.add(plume);arenaMeshes.push(plume);
+ const glow=new THREE.PointLight(0xff5b20,45,34);glow.position.set(center.x,23,center.z);scene.add(glow);arenaMeshes.push(glow);
+ $('game').dataset.volcanoLandmark='true';
+}
+
 
 function closestRouteProfile(x:number,z:number,points:[number,number,number][]){
  let distance=Infinity,height=0;
@@ -601,10 +697,10 @@ function buildArena(){
   addSurfaceZone(-48,48,-48,48,.48,'SAND');addRoad([new THREE.Vector3(-42,.12,28),new THREE.Vector3(-26,.12,16),new THREE.Vector3(-8,.18,19),new THREE.Vector3(10,.26,8),new THREE.Vector3(24,.35,-6),new THREE.Vector3(40,.25,-27)],8,0x98724b,.55,'PACKED DIRT');for(let i=0;i<22;i++){const x=-42+(i*17%84),z=-39+(i*29%78),sz=2.2+(i%4)*.8;addRock(x,z,sz,i%2?0xb78a58:0x856043);}const dunes:[number,number,number][]=[[-28,-18,9],[22,26,11],[33,-4,8],[-6,-34,10]];for(const [x,z,r] of dunes){const dune=new THREE.Mesh(new THREE.DodecahedronGeometry(r,1),mat(0xc49a67,.98));dune.position.set(x,r*.22,z);dune.scale.y=.28;scene.add(dune);arenaMeshes.push(dune);}for(let i=0;i<10;i++)spawnBarrel(-32+i*7,4+(i%2)*2,0x9f5131);orientedStaticBox(new THREE.Vector3(12,.7,8),new THREE.Vector3(-26,.36,30),0xa77c50,.55);orientedStaticBox(new THREE.Vector3(10,.7,7),new THREE.Vector3(24,.36,-26),0xa77c50,.55,.4);
  }else if(a.id==='ice'){
   addSurfaceZone(-48,48,-48,48,.13,'BLACK ICE');addRoad([new THREE.Vector3(-40,.05,34),new THREE.Vector3(-24,.05,18),new THREE.Vector3(-8,.05,10),new THREE.Vector3(8,.05,-2),new THREE.Vector3(24,.05,-18),new THREE.Vector3(39,.05,-37)],10,0xd7eaf1,.14,'ICE');for(const x of [-39,-28,28,39])orientedStaticBox(new THREE.Vector3(1.8,1.3,17),new THREE.Vector3(x,.65,-4),0xe5f4f8,.18);for(let i=0;i<18;i++){const x=-36+(i*13%72),z=-36+(i*23%72);rigidBox(new THREE.Vector3(1.6,.8,1.6),new THREE.Vector3(x,.4,z),i%2?0xc9e6f0:0x9ebdce,.35,0,true);}for(let i=0;i<12;i++)spawnBarrel(-33+i*6,-7+(i%2)*4,i%2?0xd84e3c:0xf0f1ed);
-  for(let i=0;i<18;i++){const x=i%2===0?-43+(i%6)*2.4:31+Math.floor(i/2)%6*2.2,z=-39+Math.floor(i/6)*26;addTree(x,z,true);const cap=new THREE.Mesh(new THREE.ConeGeometry(.92,1.35,7),mat(0xeaf5fb,.98));cap.position.set(x,3.15,z);cap.castShadow=true;scene.add(cap);arenaMeshes.push(cap);}
+  // Dense snow-laden tree belts are instanced for depth without a draw call per branch.
   for(const x of [-22,22])orientedStaticBox(new THREE.Vector3(1.2,.9,20),new THREE.Vector3(x,.45,-5),0xeaf3f7,.2);
  }else if(a.id==='coastal'){
-  addSurfaceZone(-48,-28,-48,48,.16,'SHALLOW WATER');addSurfaceZone(24,48,-48,48,.28,'BEACH SAND');const water=meshBox(scene,26,.08,96,0x287b9c,-37,-.04,0,.22,.22);arenaMeshes.push(water);const beach=meshBox(scene,19,.06,96,0xc9b47e,32,-.02,0,.95,.02);arenaMeshes.push(beach);addRoad([new THREE.Vector3(-20,.08,45),new THREE.Vector3(-12,.08,30),new THREE.Vector3(4,.08,20),new THREE.Vector3(19,.15,5),new THREE.Vector3(11,.22,-10),new THREE.Vector3(-4,.3,-23),new THREE.Vector3(6,.18,-40)],8,0x3c4b51,.86,'COASTAL ASPHALT');for(let i=0;i<12;i++)addPalm(27+(i%3)*5,-40+Math.floor(i/3)*20);for(let i=0;i<8;i++)orientedStaticBox(new THREE.Vector3(.4,1.1,6),new THREE.Vector3(16,.55,-28+i*8),0xb8c4c9,.85);
+  addSurfaceZone(-48,-28,-48,48,.16,'SHALLOW WATER');addSurfaceZone(24,48,-48,48,.28,'BEACH SAND');const water=new THREE.Mesh(new THREE.PlaneGeometry(26,96,32,64),new THREE.MeshStandardMaterial({color:0x1d6784,roughness:.22,metalness:.16}));water.rotation.x=-Math.PI/2;water.position.set(-37,-.055,0);water.receiveShadow=true;scene.add(water);arenaMeshes.push(water);const beachMaps=terrainTextureSet('sand_02',3,16);const beach=new THREE.Mesh(new THREE.PlaneGeometry(19,96),new THREE.MeshStandardMaterial({color:beachMaps?0xffffff:0xc9b47e,map:beachMaps?.map??null,normalMap:beachMaps?.normal??null,roughness:.94}));beach.rotation.x=-Math.PI/2;beach.position.set(32,-.015,0);beach.receiveShadow=true;scene.add(beach);arenaMeshes.push(beach);addRoad([new THREE.Vector3(-20,.08,45),new THREE.Vector3(-12,.08,30),new THREE.Vector3(4,.08,20),new THREE.Vector3(19,.15,5),new THREE.Vector3(11,.22,-10),new THREE.Vector3(-4,.3,-23),new THREE.Vector3(6,.18,-40)],8,0x3c4b51,.86,'COASTAL ASPHALT');for(let i=0;i<12;i++)addPalm(27+(i%3)*5,-40+Math.floor(i/3)*20);for(let i=0;i<8;i++)orientedStaticBox(new THREE.Vector3(.4,1.1,6),new THREE.Vector3(16,.55,-28+i*8),0xb8c4c9,.85);
   for(let i=0;i<10;i++)addRock(22+(i%3)*4,-42+Math.floor(i/3)*24,1.5+(i%2)*.8,0x77786e);
   for(let i=0;i<3;i++){const hutX=31+i*5,hutZ=18-i*22;staticBox(new THREE.Vector3(4,2.5,3.5),new THREE.Vector3(hutX,1.25,hutZ),0x9b7757,.72);orientedStaticBox(new THREE.Vector3(4.8,.28,4.1),new THREE.Vector3(hutX,2.65,hutZ),0x55443b,.7,i*.12);}
  }else if(a.id==='mountain'){
@@ -612,12 +708,15 @@ function buildArena(){
  }else if(a.id==='city'){
   addRoad([new THREE.Vector3(-46,.05,0),new THREE.Vector3(-24,.05,0),new THREE.Vector3(0,.05,0),new THREE.Vector3(24,.05,0),new THREE.Vector3(46,.05,0)],13,0x353d44,.92,'CITY ASPHALT');addRoad([new THREE.Vector3(0,.05,46),new THREE.Vector3(0,.05,24),new THREE.Vector3(0,.05,0),new THREE.Vector3(0,.05,-24),new THREE.Vector3(0,.05,-46)],12,0x3d454c,.92,'CITY ASPHALT');for(const x of [-38,-27,27,38])for(const z of [-36,-18,18,36]){const h=8+((Math.abs(x+z)*7)%13),w=5+(Math.abs(x-z)%4);staticBox(new THREE.Vector3(w,h,7),new THREE.Vector3(x,h/2,z),0x344a5b,.9);}for(let i=0;i<12;i++)spawnBarrel(-30+(i*13%60),-28+(i*19%56),0xe5bc4e);
  }else if(a.id==='forest'){
-  addSurfaceZone(-48,48,-48,48,.56,'MUD & GRAVEL');addRoad([new THREE.Vector3(-42,.06,38),new THREE.Vector3(-26,.06,20),new THREE.Vector3(-10,.08,26),new THREE.Vector3(4,.12,8),new THREE.Vector3(20,.06,-4),new THREE.Vector3(34,.1,-24),new THREE.Vector3(42,.1,-40)],7,0x66543c,.58,'DIRT TRACK');for(let i=0;i<34;i++){const x=-44+(i*17%88),z=-44+(i*29%88);if(Math.abs(x)<11&&Math.abs(z)<13)continue;addTree(x,z,i%4!==0);}for(let i=0;i<14;i++)addRock(-40+(i*19%80),-42+(i*23%84),1.5+(i%3)*.3,0x777365);
+  addSurfaceZone(-48,48,-48,48,.56,'MUD & GRAVEL');addRoad([new THREE.Vector3(-42,.06,38),new THREE.Vector3(-26,.06,20),new THREE.Vector3(-10,.08,26),new THREE.Vector3(4,.12,8),new THREE.Vector3(20,.06,-4),new THREE.Vector3(34,.1,-24),new THREE.Vector3(42,.1,-40)],7,0x66543c,.52,'MUD FOREST TRACK');// Full forest belts are instanced below; the muddy driving line stays deliberately open.for(let i=0;i<14;i++)addRock(-40+(i*19%80),-42+(i*23%84),1.5+(i%3)*.3,0x777365);
   for(let i=0;i<7;i++){const x=-31+i*9,z=22-(i%3)*19;orientedStaticBox(new THREE.Vector3(5.8,.44,.48),new THREE.Vector3(x,.25,z),0x5b402c,.82,(i%2?-.42:.35));}
   for(const [x,z] of [[-18,8],[8,-17],[28,14],[-32,-18]] as [number,number][]){const puddle=new THREE.Mesh(new THREE.CircleGeometry(2.4,24),new THREE.MeshStandardMaterial({color:0x354b4b,roughness:.16,metalness:.18,transparent:true,opacity:.78}));puddle.rotation.x=-Math.PI/2;puddle.position.set(x,.035,z);scene.add(puddle);arenaMeshes.push(puddle);addSurfaceZone(x-2.4,x+2.4,z-2.4,z+2.4,.32,'MUD PUDDLE',.42);}
  }else if(a.id==='neon'){
   for(let i=-8;i<=8;i++){const x=i*5,l1=meshBox(scene,.06,.018,98,0x5e58bd,x,.015,0,.2,.4),l2=meshBox(scene,98,.018,.06,0x5e58bd,0,.016,x,.2,.4);arenaMeshes.push(l1,l2);}addRoad([new THREE.Vector3(-42,.04,34),new THREE.Vector3(-20,.04,34),new THREE.Vector3(-20,.04,8),new THREE.Vector3(20,.04,8),new THREE.Vector3(20,.04,-24),new THREE.Vector3(40,.04,-24)],9,0x242545,.76,'NEON CIRCUIT');for(let i=0;i<18;i++){const x=-40+(i*13%80),z=-40+(i*23%80),light=meshBox(scene,1.4,4+(i%3),1.4,0x675be3,x,2+(i%3)*.5,z,.24,.32);arenaMeshes.push(light);}
  }
+ $('game').dataset.biomeFoliageInstances='0';$('game').dataset.biomeTreeColliders='0';$('game').dataset.volcanoLandmark='false';
+ if(a.id==='ice'||a.id==='forest')addBiomeTreeBelt(a.id);
+ if(a.id==='coastal')addVolcanicCoastLandmark();
  const spawn=getArenaSpawn(),forward=new THREE.Vector3(0,0,-1).applyAxisAngle(new THREE.Vector3(0,1,0),spawn.yaw),crash=new THREE.Vector3(spawn.x,0,spawn.z).addScaledVector(forward,14);rigidBox(new THREE.Vector3(3.8,1.7,1.2),new THREE.Vector3(crash.x,.85,crash.z),a.wall,1,0,true);spawnBarrel(crash.x-4,crash.z-1,0xff844b);spawnBarrel(crash.x+4,crash.z-1,0xff844b);
  const label=meshBox(scene,6.2,.02,1.08,a.accent,0,.04,-1,.8,.1);arenaMeshes.push(label);
  $('game').dataset.mapId=a.id;$('game').dataset.surfaceZoneCount=String(surfaceZones.length);resetCarOnly();publishQAPhysicsTelemetry();

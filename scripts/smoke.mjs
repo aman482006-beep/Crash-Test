@@ -66,6 +66,7 @@ try {
     const terrain = await page.locator('#game').evaluate(el => ({
       map:el.dataset.mapId, vertices:Number(el.dataset.terrainVertices), triangles:Number(el.dataset.terrainTriangles),
       min:Number(el.dataset.terrainMin), max:Number(el.dataset.terrainMax), collider:el.dataset.terrainCollider,
+      foliage:Number(el.dataset.biomeFoliageInstances||0), treeColliders:Number(el.dataset.biomeTreeColliders||0), volcano:el.dataset.volcanoLandmark,
       textureAsset:el.dataset.terrainTextureAsset, normalMapped:el.dataset.terrainNormalMapped, loadedTextureAssets:Number(el.dataset.terrainTextureAssets),
       car:[Number(el.dataset.carX),Number(el.dataset.carY),Number(el.dataset.carZ)],
       camera:(el.dataset.cameraPosition||'').split(',').map(Number),
@@ -81,6 +82,12 @@ try {
   for(const [map,minRange] of [['desert',.7],['ice',1.5],['mountain',2.0],['forest',.45],['coastal',.6]]) {
     if(terrainRange(map)<minRange)throw new Error('Map '+map+' terrain relief was too flat: '+JSON.stringify(terrainProfiles.find(p=>p.map===map)));
   }
+  for (const map of ['ice','forest']) {
+    const profile=terrainProfiles.find(item=>item.map===map);
+    if(!profile||profile.foliage<120||profile.treeColliders!==profile.foliage) throw new Error(map+' biome is too sparse or its trees have no collision trunks: '+JSON.stringify(profile));
+  }
+  const coastal=terrainProfiles.find(item=>item.map==='coastal');
+  if(!coastal||coastal.volcano!=='true') throw new Error('Coastal Island is missing its 3D volcanic coastline landmark: '+JSON.stringify(coastal));
   // Rebuilding arenas repeatedly must not retain each arena's CanvasTexture.
   for (let i=0;i<arenaCount;i++) await page.locator('[data-arena="'+i+'"]').click();
   await page.waitForTimeout(700);

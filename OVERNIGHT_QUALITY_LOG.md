@@ -404,3 +404,12 @@
 - Startup PBR assets are now lazy-loaded when a map is selected. The initial eight-map smoke loop still waited for a scanned normal map even on Neon Grid, which intentionally uses its generated emissive grid instead of a photoreal ground material.
 - Changed the wait to match the expected map ID and accept Neon as the single intentional procedural exception; the other seven maps must load a scanned normal map before the terrain test continues.
 - This preserves the map-level validation; no test coverage or expected map count has been reduced.
+
+
+## 2026-12-28 — Dense Snow/Ice and Forest scenery; volcanic Coastal landmark
+
+- Live browser review showed that the new terrain/PBR work still rendered sparse Snow/Ice and Forest scenes: too few trees were visible to read as a forest, despite valid terrain meshes and normal maps.
+- Added instanced tree belts to Snow/Ice and Forest with deterministic placement that leaves the drive route and spawn area open. Tree trunks share one static Rapier body with per-trunk cylinder colliders, while foliage uses InstancedMesh to keep render calls low. Snow/Ice includes frost caps; Forest mixes pine and broadleaf crowns.
+- Corrected road PBR mapping so ice roads use snow, muddy forest tracks use the mud_forest scan, and Coastal Island gets a scanned sand beach plane and a separate water plane. Added a 3D volcanic cone, crater glow, lava channels and a distant smoke plume on Coastal Island; no flat background image is used.
+- Added desktop smoke assertions for 120+ instanced foliage trunks and matching colliders on Snow/Ice and Forest, plus the Coastal volcanic landmark. The existing map loop, terrain relief/collider, M4 framing, drive, collision, replay and mobile soak checks remain in place.
+- Full TypeScript/production build, desktop/mobile browser smoke, real-device visual review, and performance checks remain pending for this commit. Instancing is intended to cap draw calls; actual device frame-rate impact still needs profiling.
