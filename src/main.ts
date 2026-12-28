@@ -323,7 +323,7 @@ function getArenaSpawn(){
  // close to z=+49 placed the chase camera behind the full-width rear wall, hiding the car.
  const positions:[number,number,number][]=[
   [-4,30,0],       // Industrial: straight concrete test lane
-  [-42,28,-.65],   // Desert: enter along the sandy canyon route
+  [0,14,-1.02],    // Desert: clear central approach aligned with the packed-dirt route
   [-24,18,-.7],    // Ice: frozen valley road
   [-12,30,-.7],    // Coastal: elevated island road, clear of the water zone
   [-28,30,.35],    // Mountain: first elevated switchback
