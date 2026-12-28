@@ -95,11 +95,21 @@ try {
   }
   const coastal=terrainProfiles.find(item=>item.map==='coastal');
   if(!coastal||coastal.volcano!=='true') throw new Error('Coastal Island is missing its 3D volcanic coastline landmark: '+JSON.stringify(coastal));
-  // Rebuilding arenas repeatedly must not retain each arena's CanvasTexture.
-  for (let i=0;i<arenaCount;i++) await page.locator('[data-arena="'+i+'"]').click();
+  // Warm every lazy-loaded PBR asset before taking the GPU-resource baseline.
+  // Then await each asynchronous map rebuild during the repeated reset soak.
+  const selectArenaAndWait=async(index)=>{
+    const expectedMapId=['industrial','desert','ice','coastal','mountain','city','forest','neon'][index];
+    await page.locator('[data-arena="'+index+'"]').click();
+    await page.waitForFunction(mapId=>{
+      const game=document.querySelector('#game');
+      return game?.dataset.mapId===mapId&&(mapId==='neon'||game.dataset.terrainNormalMapped==='true');
+    },expectedMapId,{timeout:12000});
+    if(!(await page.locator('[data-arena="'+index+'"]').getAttribute('class'))?.includes('active'))throw new Error('Arena '+expectedMapId+' did not become active during resource soak.');
+  };
+  for(let i=0;i<arenaCount;i++)await selectArenaAndWait(i);
   await page.waitForTimeout(700);
   const beforeArenaSoak = await page.locator('#game').evaluate(el => ({ geometries:Number(el.dataset.renderGeometries), textures:Number(el.dataset.renderTextures), bodies:Number(el.dataset.physicsBodies), colliders:Number(el.dataset.physicsColliders) }));
-  for (let pass=0;pass<3;pass++) for (let i=0;i<arenaCount;i++) await page.locator('[data-arena="'+i+'"]').click();
+  for(let pass=0;pass<3;pass++)for(let i=0;i<arenaCount;i++)await selectArenaAndWait(i);
   await page.waitForTimeout(700);
   const afterArenaSoak = await page.locator('#game').evaluate(el => ({ geometries:Number(el.dataset.renderGeometries), textures:Number(el.dataset.renderTextures), bodies:Number(el.dataset.physicsBodies), colliders:Number(el.dataset.physicsColliders) }));
   if (!Number.isFinite(beforeArenaSoak.textures) || !Number.isFinite(afterArenaSoak.textures)) throw new Error('Renderer resource diagnostics were not exposed in QA mode.');

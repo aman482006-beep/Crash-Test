@@ -446,3 +446,11 @@
 - Root cause: the Coastal Island sand beach takes cloned diffuse and normal textures from the cache but the beach mesh was missing `runtimeTerrainTexture=true`; `resetWorldObjects()` therefore did not dispose those two GPU clones. This exactly accounts for the +2 texture count.
 - Tagged the beach plane as a runtime PBR mesh and recorded its asset name so the existing teardown path disposes both cloned maps on rebuild. The smoke threshold is unchanged.
 - The run is also the first run to validate the new biome and industrial/city scenery assertions; the resource leak prevented reaching the final desktop/mobile and packaging steps. Full rerun pending.
+
+
+## 2026-12-28 — make texture soak compare warmed map cache against repeated rebuilds
+
+- The Coastal beach PBR clone leak is fixed by tagging its mesh for diffuse/normal texture disposal (commit immediately preceding this test update).
+- The original resource soak clicked maps without waiting for lazy texture loads and took the baseline immediately after the first pass. This made first-time per-map asset uploads race against the baseline and obscured true leaks.
+- Updated the soak to await each map ID, scanned normal map, and active selector before the baseline, then repeat three full eight-map cycles with the same wait. Texture counts must remain stable after all lazy assets are cached; body/collider counts must still return to baseline. Assertions are not weakened.
+- Full CI rerun pending.
