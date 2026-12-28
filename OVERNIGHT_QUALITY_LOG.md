@@ -461,3 +461,10 @@
 - The latest browser run reached the new scenery assertions and failed because the Industrial warehouse/container counters were set to 3/2 inside that map's builder and then reset to zero by the shared biome QA reset placed after the map-specific branch. City building/streetlight counters were affected in the same way.
 - Moved all per-map QA counter initialization to the start of `buildArena()`, before the map-specific branch. Each map now initializes to zero before adding assets, then publishes its map-specific actual count without a later overwrite.
 - The test thresholds (3 warehouses, 2 containers, 8 city building shells and 12 streetlights) remain unchanged. Full CI rerun pending.
+
+
+## 2026-12-28 — central ownership tracking for terrain GPU textures
+
+- The first fix tagged the Coastal beach diffuse/normal clones for disposal, but run 130 still found four retained textures after four full arena passes (renderer count 7 → 11). Per-mesh flags were not robust enough for all textureSet/procedural fallback call sites.
+- Added a single `ownedTerrainTextures` Set. Every texture clone returned by `cloneTerrainTexture()` and each generated procedural CanvasTexture is registered at creation. `resetWorldObjects()` now disposes the entire arena-owned set after detaching arena meshes and materials, then clears it. The preloaded Poly Haven source-cache textures are deliberately not in this set and remain cached across map changes.
+- Kept the same smoke leak threshold (texture increase no more than +1 after warmed, repeated 8-map rebuilds). Full build/browser rerun pending.

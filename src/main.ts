@@ -75,10 +75,11 @@ const materialCache = new Map<string,THREE.MeshStandardMaterial>();
 type TerrainTextureSet={map:THREE.Texture;normal?:THREE.Texture};
 const terrainTextureCache=new Map<string,TerrainTextureSet>();
 const terrainTextureLoads=new Map<string,Promise<void>>();
+const ownedTerrainTextures=new Set<THREE.Texture>();
 const terrainAssetByArena:Record<string,string>={industrial:'asphalt_02',city:'pavement_02',desert:'sand_02',ice:'snow_02',coastal:'forrest_ground_01',mountain:'gravel_road',forest:'mud_forest'};
 const roadAssetsByArena:Record<string,string[]>={industrial:['asphalt_02'],city:['asphalt_02'],desert:['dirt'],ice:['snow_02'],coastal:['asphalt_02','sand_02'],mountain:['asphalt_02'],forest:['mud_forest'],neon:[]};
 function cloneTerrainTexture(texture:THREE.Texture,repeatX=1,repeatY=1){
- const clone=texture.clone();clone.wrapS=THREE.RepeatWrapping;clone.wrapT=THREE.RepeatWrapping;clone.repeat.set(repeatX,repeatY);clone.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());clone.needsUpdate=true;return clone;
+ const clone=texture.clone();clone.wrapS=THREE.RepeatWrapping;clone.wrapT=THREE.RepeatWrapping;clone.repeat.set(repeatX,repeatY);clone.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());clone.needsUpdate=true;ownedTerrainTextures.add(clone);return clone;
 }
 function terrainTextureSet(assetId:string,repeatX=1,repeatY=1):TerrainTextureSet|undefined{
  const asset=terrainTextureCache.get(assetId);if(!asset)return undefined;
@@ -336,16 +337,21 @@ function resetWorldObjects() {
   scene.remove(m);
   if(m instanceof THREE.Mesh) {
    m.geometry.dispose();
-   // Arena title labels allocate a fresh CanvasTexture on every rebuild.
-   // Dispose that per-arena GPU resource before dropping the mesh reference.
    const materials=Array.isArray(m.material)?m.material:[m.material];
    for(const material of materials) {
     if(m.userData.runtimeTerrainTexture&&material instanceof THREE.MeshStandardMaterial){
-     material.map?.dispose();material.normalMap?.dispose();material.roughnessMap?.dispose();material.map=null;material.normalMap=null;material.roughnessMap=null;material.dispose();
+     material.map=null;material.normalMap=null;material.roughnessMap=null;material.dispose();
     } else if(material instanceof THREE.MeshBasicMaterial&&material.map){material.map.dispose();material.map=null;}
    }
   }
  }
+ // All texture clones created by terrainTextureSet() and procedural fallback
+ // canvases are arena-owned. Dispose them centrally rather than relying on a
+ // specific mesh flag being set at every creation site. Source-cache textures
+ // loaded by loadTerrainTextureAssets() are intentionally retained.
+ for(const texture of ownedTerrainTextures)texture.dispose();
+ ownedTerrainTextures.clear();
+ $('game').dataset.ownedTerrainTextures='0';
  arenaMeshes=[];
  for(const d of debris) {if(d.body) world.removeRigidBody(d.body);scene.remove(d.mesh);d.mesh.geometry.dispose();}
  debris=[];
@@ -721,7 +727,7 @@ function createProceduralTerrainTexture(id:string){
  const texture=new THREE.CanvasTexture(canvas);
  texture.wrapS=THREE.RepeatWrapping;texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(3,3);
  texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
- texture.needsUpdate=true;return texture;
+ texture.needsUpdate=true;ownedTerrainTextures.add(texture);return texture;
 }
 function createTerrainTexture(id:string):TerrainTextureSet{
  const assetId=terrainAssetByArena[id];
