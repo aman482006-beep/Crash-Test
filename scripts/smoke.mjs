@@ -137,7 +137,12 @@ try {
   if(wheelTelemetry.samples!==4||!Number.isFinite(wheelTelemetry.grip)||!Number.isFinite(wheelTelemetry.rolling))throw new Error('Four-wheel surface contact sampling did not run during driving: '+JSON.stringify(wheelTelemetry));
   if(!Number.isFinite(wheelTelemetry.calls)||wheelTelemetry.calls<5||wheelTelemetry.paused==='true')throw new Error('3D scene render loop is not active during driving: '+JSON.stringify(wheelTelemetry));
 
-  await page.waitForFunction(()=>document.querySelector('#result')?.classList.contains('show'),null,{timeout:5000});
+  try {
+    await page.waitForFunction(()=>document.querySelector('#result')?.classList.contains('show'),null,{timeout:5000});
+  } catch {
+    const debug=await page.locator('#game').evaluate(el=>({map:el.dataset.mapId,vehicle:el.dataset.carModel,throttle:el.dataset.throttle,launched:el.dataset.launched,x:el.dataset.carX,y:el.dataset.carY,z:el.dataset.carZ,speed:el.dataset.carSpeed,approach:el.dataset.lastApproach,elapsed:el.dataset.elapsed,impact:el.dataset.impactHandled,result:el.dataset.resultShown,surface:el.dataset.surface,targetKickCount:el.dataset.targetKickCount,physicsBodies:el.dataset.physicsBodies,colliders:el.dataset.physicsColliders}));
+    throw new Error('Crash did not reach the result state after the drive: '+JSON.stringify(debug));
+  }
   const resultVisible = await page.locator('#result').evaluate(el => el.classList.contains('show'));
   const sceneVariation = await measureSceneVariation(page);
   if(sceneVariation.unique<45)throw new Error('Rendered scene is visually too uniform; only '+sceneVariation.unique+' sampled colours were found.');

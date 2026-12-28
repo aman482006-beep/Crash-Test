@@ -468,3 +468,11 @@
 - The first fix tagged the Coastal beach diffuse/normal clones for disposal, but run 130 still found four retained textures after four full arena passes (renderer count 7 → 11). Per-mesh flags were not robust enough for all textureSet/procedural fallback call sites.
 - Added a single `ownedTerrainTextures` Set. Every texture clone returned by `cloneTerrainTexture()` and each generated procedural CanvasTexture is registered at creation. `resetWorldObjects()` now disposes the entire arena-owned set after detaching arena meshes and materials, then clears it. The preloaded Poly Haven source-cache textures are deliberately not in this set and remain cached across map changes.
 - Kept the same smoke leak threshold (texture increase no more than +1 after warmed, repeated 8-map rebuilds). Full build/browser rerun pending.
+
+
+## 2026-12-28 — use pre-solve speed for collision severity
+
+- GitHub Actions run 131 passed TypeScript and the warmed repeated 8-map texture/reset checks, then timed out waiting for the Desert drive to reach the crash result state.
+- Root cause: the Rapier collision callback sampled only `carBody.linvel()` after `world.step(eventQueue)`. A hard contact can resolve velocity below the 5.6 m/s threshold within that same solver step, even though the car entered the contact at a valid crash speed. The update loop already stores `lastApproachSpeed` before the solve.
+- Collision severity now uses the maximum of post-solve speed and the last pre-solve approach speed, preserving meaningful impact force while avoiding loss of a valid high-speed collision. The smoke test now adds full vehicle/map/position/speed/impact telemetry to a result-timeout failure.
+- The same strict map, texture, physics-resource, desktop and mobile tests remain unchanged. Full CI rerun pending.
