@@ -438,3 +438,11 @@
 - Added map-level smoke assertions for three industrial warehouses, two containers, city building façades/streetlights, and in-bounds coastal volcano landmark. Existing terrain, PBR, collision, camera, driving, replay and foliage assertions remain.
 - **Visual limitation:** Buildings are still procedural mesh assemblies rather than photogrammetric assets. Real device frame time and camera collision around dense structures require physical-device review.
 - CI and preview validation pending.
+
+
+## 2026-12-28 — dispose Coastal Island's cloned beach PBR maps
+
+- GitHub Actions run 126 passed the build and all earlier gameplay/map assertions but failed the arena rebuild texture soak: textures grew from 9 to 11 after three full map cycles.
+- Root cause: the Coastal Island sand beach takes cloned diffuse and normal textures from the cache but the beach mesh was missing `runtimeTerrainTexture=true`; `resetWorldObjects()` therefore did not dispose those two GPU clones. This exactly accounts for the +2 texture count.
+- Tagged the beach plane as a runtime PBR mesh and recorded its asset name so the existing teardown path disposes both cloned maps on rebuild. The smoke threshold is unchanged.
+- The run is also the first run to validate the new biome and industrial/city scenery assertions; the resource leak prevented reaching the final desktop/mobile and packaging steps. Full rerun pending.
