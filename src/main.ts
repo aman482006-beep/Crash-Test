@@ -1301,28 +1301,30 @@ function frame(now:number) {
  if(shake>0){camera.position.x+=(Math.random()-.5)*shake*.3;camera.position.y+=(Math.random()-.5)*shake*.23;}
  if(impactFlash>0)renderer.toneMappingExposure=1.1+impactFlash*.3;else renderer.toneMappingExposure=1.1;
  renderer.render(scene,camera);
- if(new URLSearchParams(location.search).has('qa') && (++qaFrame%30===0)) {
+ if(new URLSearchParams(location.search).has('qa')) {
   const game=$('game');
-  game.dataset.renderGeometries=String(renderer.info.memory.geometries);
-  game.dataset.renderTextures=String(renderer.info.memory.textures);
-  game.dataset.renderCalls=String(renderer.info.render.calls);
-  game.dataset.renderTriangles=String(renderer.info.render.triangles);
-  game.dataset.platformPaused=String(platformPaused);
-  game.dataset.cameraPosition=[camera.position.x,camera.position.y,camera.position.z].map(v=>v.toFixed(2)).join(',');
-  const carScreen=carModel.root.position.clone().add(new THREE.Vector3(0,.5,0)).project(camera);
-  game.dataset.carNdc=[carScreen.x.toFixed(3),carScreen.y.toFixed(3)].join(',');
-  const qaBounds=new THREE.Box3().setFromObject(carModel.root);
-  const qaPoints:THREE.Vector3[]=[];
-  for(const x of [qaBounds.min.x,qaBounds.max.x])for(const y of [qaBounds.min.y,qaBounds.max.y])for(const z of [qaBounds.min.z,qaBounds.max.z])qaPoints.push(new THREE.Vector3(x,y,z).project(camera));
-  game.dataset.carMeshNdc=[Math.min(...qaPoints.map(p=>p.x)),Math.max(...qaPoints.map(p=>p.x)),Math.min(...qaPoints.map(p=>p.y)),Math.max(...qaPoints.map(p=>p.y))].map(v=>v.toFixed(3)).join(',');
-  game.dataset.sceneChildren=String(scene.children.length);
-  // This counter is written only after renderer.render(); unlike qaSample it
-  // cannot be satisfied by buildArena's synchronous telemetry publication.
+  qaFrame++;
+  // Increment after every actual renderer.render() call; map warm-up can
+  // reliably wait for the first GPU draw even on slow software-WebGL runners.
   game.dataset.renderSample=String(qaFrame);
-  // Rapier set sizes expose live physics allocations for QA reset-soak assertions.
-  game.dataset.physicsBodies=String(world.bodies.len());
-  game.dataset.physicsColliders=String(world.colliders.len());
-  game.dataset.qaSample=String(Number(game.dataset.qaSample||0)+1);
+  if(qaFrame%30===0) {
+   game.dataset.renderGeometries=String(renderer.info.memory.geometries);
+   game.dataset.renderTextures=String(renderer.info.memory.textures);
+   game.dataset.renderCalls=String(renderer.info.render.calls);
+   game.dataset.renderTriangles=String(renderer.info.render.triangles);
+   game.dataset.platformPaused=String(platformPaused);
+   game.dataset.cameraPosition=[camera.position.x,camera.position.y,camera.position.z].map(v=>v.toFixed(2)).join(',');
+   const carScreen=carModel.root.position.clone().add(new THREE.Vector3(0,.5,0)).project(camera);
+   game.dataset.carNdc=[carScreen.x.toFixed(3),carScreen.y.toFixed(3)].join(',');
+   const qaBounds=new THREE.Box3().setFromObject(carModel.root);
+   const qaPoints:THREE.Vector3[]=[];
+   for(const x of [qaBounds.min.x,qaBounds.max.x])for(const y of [qaBounds.min.y,qaBounds.max.y])for(const z of [qaBounds.min.z,qaBounds.max.z])qaPoints.push(new THREE.Vector3(x,y,z).project(camera));
+   game.dataset.carMeshNdc=[Math.min(...qaPoints.map(p=>p.x)),Math.max(...qaPoints.map(p=>p.x)),Math.min(...qaPoints.map(p=>p.y)),Math.max(...qaPoints.map(p=>p.y))].map(v=>v.toFixed(3)).join(',');
+   game.dataset.sceneChildren=String(scene.children.length);
+   game.dataset.physicsBodies=String(world.bodies.len());
+   game.dataset.physicsColliders=String(world.colliders.len());
+   game.dataset.qaSample=String(Number(game.dataset.qaSample||0)+1);
+  }
  }
 }
 

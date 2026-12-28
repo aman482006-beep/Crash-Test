@@ -554,3 +554,10 @@
 - Run 141 timed out in the new map warm-up wait. Source inspection showed why: `qaSample` increments in both `buildArena()/publishQAPhysicsTelemetry()` and in the frame render loop. Capturing the previous value after build could still be satisfied by a synchronous construction sample, not a rendered frame.
 - Added a separate `renderSample` counter that advances only in the QA block after `renderer.render(scene,camera)`. The resource soak now captures and awaits this render-only counter after every map build, ensuring the selected map's new material has actually been rendered before moving on.
 - No resource thresholds, surface values, collision rules, or score tolerances are changed. CI pending.
+
+
+## 2026-12-28 — advance render sample every QA frame and diagnose pause state
+
+- Run 143 passed type/build but the post-build render counter still timed out. Inspection showed it was being updated only inside the 30-frame telemetry sampling block; on low-FPS software WebGL a 12-second wait may still be insufficient, even though ordinary rendering is occurring.
+- Moved `renderSample` to advance after every actual `renderer.render()` call in QA mode. The heavier memory/camera/physics telemetry remains sampled every 30 frames. If the counter stalls, the smoke failure now reports map ID, current render/QA counters, bridge pause, RAF activity and document visibility.
+- The wait still proves a rendered frame after map rebuild; it does not rely on a build-time `qaSample`. Full verification pending.

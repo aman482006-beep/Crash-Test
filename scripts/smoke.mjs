@@ -126,9 +126,14 @@ try {
     // Capture the frame counter only after the map has finished rebuilding.
     // A frame rendered while its PBR download was pending must not satisfy this.
     const builtFrame=Number(await page.locator('#game').getAttribute('data-render-sample')||0);
-    await page.waitForFunction(previous=>{
-      return Number(document.querySelector('#game')?.dataset.renderSample||0)>previous;
-    },builtFrame,{timeout:12000});
+    try {
+      await page.waitForFunction(previous=>{
+        return Number(document.querySelector('#game')?.dataset.renderSample||0)>previous;
+      },builtFrame,{timeout:12000});
+    } catch {
+      const state=await page.locator('#game').evaluate(el=>({mapId:el.dataset.mapId,renderSample:el.dataset.renderSample,qaSample:el.dataset.qaSample,platformPaused:el.dataset.platformPaused,rafActive:el.dataset.rafActive,hidden:document.hidden,visibility:document.visibilityState}));
+      throw new Error('Map '+expectedMapId+' was built but did not render a post-build frame: '+JSON.stringify({builtFrame,state}));
+    }
     if(!(await page.locator('[data-arena="'+index+'"]').getAttribute('class'))?.includes('active'))throw new Error('Arena '+expectedMapId+' did not become active during resource soak.');
   };
   for(let i=0;i<arenaCount;i++)await selectArenaAndWait(i);
