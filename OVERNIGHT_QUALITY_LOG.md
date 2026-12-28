@@ -362,3 +362,12 @@
 - **Fix:** Move all eight map spawns to inward route positions so the vehicle and rear chase camera stay inside ±48 map boundaries. Added a smoke assertion per map checking terrain mesh/collider, camera coordinates within the arena, and the projected M4 mesh bounds inside the camera frame. Updated the desert-driving regression's spawn expectations.
 - **Validation:** New full CI build/browser suite and deployment screenshot pending. The 36c preview is still the current READY deployment but is superseded by this correction; do not claim the new spawn positions are live until Vercel reaches READY and browser tests pass.
 - **Caveat:** The camera check catches rear wall occlusion at spawn; obstacles can still obstruct the camera in tight driving, which needs a camera collision/avoidance test in a later pass.
+
+
+## 2026-12-28 — desert launch clearance regression
+
+- **Failure evidence:** GitHub Actions run [52231230588](https://github.com/aman482006-beep/Crash-Test/actions/runs/52231230588) passed Node 24 setup, dependency installation and the TypeScript/Vite production build, then failed the desktop browser smoke at the desert throttle-movement assertion. The car began at x=-42, z=28 and moved only to z=28.08 after 6.5 seconds of throttle.
+- **Root cause:** The procedural quarry-rock loop deterministically creates a rock at x=-41, z=28 (loop index 5), overlapping the old desert spawn at x=-42, z=28. The car could not accelerate out of the collision.
+- **Change:** Moved the desert spawn to x=0, z=14, yaw=-1.02, aligned with the central packed-dirt route and clear of the generated rock positions. The chase camera remains inside the ±48 arena bounds. Updated the desktop smoke precondition to assert the new spawn region; the throttle movement assertion remains unchanged.
+- **Validation status:** This change has not yet run through CI. TypeScript/Vite build, desktop/mobile browser smoke, scene screenshots and package checks are pending. No new build or deployment is claimed as verified.
+- **Risks:** The generated quarry rocks remain procedural and can still create difficult passages elsewhere. The smoke check proves one launch lane is clear and the BMW moves; it does not prove every route segment is obstacle-free or that mobile devices behave identically. Procedural terrain/textures remain approximations; suspension is not a verified four-wheel spring system and M4 crumpling remains visual, not FEM/soft-body deformation.
