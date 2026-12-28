@@ -413,3 +413,10 @@
 - Corrected road PBR mapping so ice roads use snow, muddy forest tracks use the mud_forest scan, and Coastal Island gets a scanned sand beach plane and a separate water plane. Added a 3D volcanic cone, crater glow, lava channels and a distant smoke plume on Coastal Island; no flat background image is used.
 - Added desktop smoke assertions for 120+ instanced foliage trunks and matching colliders on Snow/Ice and Forest, plus the Coastal volcanic landmark. The existing map loop, terrain relief/collider, M4 framing, drive, collision, replay and mobile soak checks remain in place.
 - Full TypeScript/production build, desktop/mobile browser smoke, real-device visual review, and performance checks remain pending for this commit. Instancing is intended to cap draw calls; actual device frame-rate impact still needs profiling.
+
+
+## 2026-12-28 — Fix strict-null typing for optional snow foliage
+
+- Vercel build failed at TypeScript lines 494–498 because the optional snow-cap InstancedMesh made the filtered array element type incompatible with the explicit type predicate.
+- Replaced the nullable-array filter with an explicitly typed `THREE.InstancedMesh[]`, adding snow caps only when present. No runtime behaviour or test threshold was weakened.
+- The next build and browser suite are the verification gate; the failed Vercel deployment remains unpromoted.

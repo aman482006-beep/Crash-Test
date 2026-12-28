@@ -491,7 +491,9 @@ function addBiomeTreeBelt(id:'ice'|'forest'){
   }
  }
  trunks.count=treeCount;pines.count=pineCount;broadleaf.count=broadCount;
- for(const mesh of [trunks,pines,broadleaf,snowCaps].filter((m):m is THREE.InstancedMesh=>Boolean(m))){
+ const instanceMeshes:THREE.InstancedMesh[]=[trunks,pines,broadleaf];
+ if(snowCaps)instanceMeshes.push(snowCaps);
+ for(const mesh of instanceMeshes){
   mesh.instanceMatrix.needsUpdate=true;
   mesh.computeBoundingSphere();
   mesh.castShadow=true;mesh.receiveShadow=true;
