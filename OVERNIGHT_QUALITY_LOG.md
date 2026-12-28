@@ -492,3 +492,9 @@
 - Added a striped lighthouse tower with a collidable platform/body, glass lantern and light source; an instanced broken-rock cliff ledge with one static Rapier collider per rock; and a raised causeway bridge with deck, guardrails, posts and support piers, all collidable.
 - Added per-map QA counters and smoke assertions for the lighthouse, 18+ cliff instances/colliders, and bridge plus 9 structure colliders. The existing volcanic mountain landmark remains.
 - Production build, desktop/mobile map sweep, GPU texture soak and collision/replay tests remain pending for this new commit.
+
+
+## 2026-12-28 — correct Coastal lighthouse helper name
+
+- Vercel build for commit `851529d2c18c935a4ee9192f9443bff10307945a` failed TypeScript at `src/main.ts(951,3)`: the map branch called `addCoastalLighthouse()`, while the new helper was named `addCoastalLighthouseAndCliff()`.
+- Corrected the call site to the implemented helper. No scenery, physics or test scope was removed.
