@@ -61,11 +61,13 @@ try {
     const terrain = await page.locator('#game').evaluate(el => ({
       map:el.dataset.mapId, vertices:Number(el.dataset.terrainVertices), triangles:Number(el.dataset.terrainTriangles),
       min:Number(el.dataset.terrainMin), max:Number(el.dataset.terrainMax), collider:el.dataset.terrainCollider,
+      textureAsset:el.dataset.terrainTextureAsset, normalMapped:el.dataset.terrainNormalMapped, loadedTextureAssets:Number(el.dataset.terrainTextureAssets),
       car:[Number(el.dataset.carX),Number(el.dataset.carY),Number(el.dataset.carZ)],
       camera:(el.dataset.cameraPosition||'').split(',').map(Number),
       carMeshNdc:(el.dataset.carMeshNdc||'').split(',').map(Number)
     }));
     if(terrain.collider!=='true'||terrain.vertices<4000||terrain.triangles<8000||!Number.isFinite(terrain.min)||!Number.isFinite(terrain.max)) throw new Error('Map '+i+' did not build a terrain mesh and Rapier trimesh collider: '+JSON.stringify(terrain));
+    if(terrain.map!=='neon'&&(terrain.normalMapped!=='true'||!terrain.textureAsset||terrain.loadedTextureAssets<7))throw new Error('Map '+i+' is missing its locally loaded scanned diffuse/normal surface maps: '+JSON.stringify(terrain));
     if(terrain.camera.length!==3||!terrain.camera.every(Number.isFinite)||Math.abs(terrain.camera[0])>48||Math.abs(terrain.camera[2])>48)throw new Error('Map '+i+' puts the chase camera outside the perimeter, behind a wall: '+JSON.stringify(terrain));
     if(terrain.carMeshNdc.length!==4||!terrain.carMeshNdc.every(Number.isFinite)||terrain.carMeshNdc[0]<-1||terrain.carMeshNdc[1]>1||terrain.carMeshNdc[2]<-1||terrain.carMeshNdc[3]>1)throw new Error('Map '+i+' does not keep the M4 model inside the camera frame: '+JSON.stringify(terrain));
     terrainProfiles.push(terrain);
@@ -101,7 +103,7 @@ try {
   try {await page.waitForFunction(()=>Number(document.querySelector('#game')?.dataset.throttle)===1,{timeout:5000});}
   catch {const debug=await page.locator('#game').evaluate(e=>({throttle:e.dataset.throttle,launched:e.dataset.launched,focus:document.activeElement?.tagName,activeId:document.activeElement?.id}));throw new Error('W throttle input was not received: '+JSON.stringify(debug));}
   await page.waitForTimeout(6500);await page.keyboard.up('w');
-  const endZ=Number(await page.locator('#game').getAttribute('data-car-z'));if(!(endZ<startZ-1))throw new Error('Throttle failed to move the BMW forward before impact. start='+startZ+' end='+endZ);
+  const endX=Number(await page.locator('#game').getAttribute('data-car-x'));const endZ=Number(await page.locator('#game').getAttribute('data-car-z'));const dx=endX-startX,dz=endZ-startZ,horizontalTravel=Math.hypot(dx,dz);if(!(horizontalTravel>1))throw new Error('Throttle failed to move the BMW before impact. start=('+startX+','+startZ+') end=('+endX+','+endZ+') displacement='+horizontalTravel.toFixed(2));
   const wheelTelemetry=await page.locator('#game').evaluate(el=>({samples:Number(el.dataset.wheelSurfaceSamples),grip:Number(el.dataset.wheelGrip),rolling:Number(el.dataset.rollingResistance),calls:Number(el.dataset.renderCalls),paused:el.dataset.platformPaused,camera:el.dataset.cameraPosition}));
   if(wheelTelemetry.samples!==4||!Number.isFinite(wheelTelemetry.grip)||!Number.isFinite(wheelTelemetry.rolling))throw new Error('Four-wheel surface contact sampling did not run during driving: '+JSON.stringify(wheelTelemetry));
   if(!Number.isFinite(wheelTelemetry.calls)||wheelTelemetry.calls<5||wheelTelemetry.paused==='true')throw new Error('3D scene render loop is not active during driving: '+JSON.stringify(wheelTelemetry));

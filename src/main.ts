@@ -72,6 +72,27 @@ let bridgeReady=false, platformPaused=false, platformAudioEnabled=true, animatio
 let pendingAdResolve:(()=>void)|null=null;
 let fixedAccumulator = 0, lastTime = 0, shake = 0, launchStartedAt = 0, resultDueAt = 0;
 const materialCache = new Map<string,THREE.MeshStandardMaterial>();
+type TerrainTextureSet={map:THREE.Texture;normal?:THREE.Texture};
+const terrainTextureCache=new Map<string,TerrainTextureSet>();
+const terrainAssetByArena:Record<string,string>={industrial:'asphalt_02',city:'pavement_02',desert:'sand_02',ice:'snow_02',coastal:'forrest_ground_01',mountain:'gravel_road',forest:'mud_forest'};
+function cloneTerrainTexture(texture:THREE.Texture,repeatX=1,repeatY=1){
+ const clone=texture.clone();clone.wrapS=THREE.RepeatWrapping;clone.wrapT=THREE.RepeatWrapping;clone.repeat.set(repeatX,repeatY);clone.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());clone.needsUpdate=true;return clone;
+}
+function terrainTextureSet(assetId:string,repeatX=1,repeatY=1):TerrainTextureSet|undefined{
+ const asset=terrainTextureCache.get(assetId);if(!asset)return undefined;
+ return{map:cloneTerrainTexture(asset.map,repeatX,repeatY),normal:asset.normal?cloneTerrainTexture(asset.normal,repeatX,repeatY):undefined};
+}
+async function loadTerrainTextureAssets(){
+ const loader=new THREE.TextureLoader();
+ const ids=['asphalt_02','pavement_02','sand_02','snow_02','forrest_ground_01','gravel_road','mud_forest'];
+ await Promise.all(ids.map(async id=>{
+  const [map,normal]=await Promise.all([loader.loadAsync('/textures/polyhaven/'+id+'_diff_1k.jpg'),loader.loadAsync('/textures/polyhaven/'+id+'_nor_gl_1k.jpg')]);
+  map.colorSpace=THREE.SRGBColorSpace;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  normal.colorSpace=THREE.NoColorSpace;normal.wrapS=normal.wrapT=THREE.RepeatWrapping;normal.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  terrainTextureCache.set(id,{map,normal});
+ }));
+ $('game').dataset.terrainTextureAssets=String(terrainTextureCache.size);
+}
 const M4_MODEL_URL='/models/bmw-m4.web.glb';
 const m4Loader=new GLTFLoader();
 m4Loader.setMeshoptDecoder(MeshoptDecoder);
@@ -305,8 +326,9 @@ function resetWorldObjects() {
    // Dispose that per-arena GPU resource before dropping the mesh reference.
    const materials=Array.isArray(m.material)?m.material:[m.material];
    for(const material of materials) {
-    if(m.userData.runtimeTerrainTexture&&material instanceof THREE.MeshStandardMaterial&&material.map){material.map.dispose();material.map=null;material.dispose();}
-    else if(material instanceof THREE.MeshBasicMaterial&&material.map){material.map.dispose();material.map=null;}
+    if(m.userData.runtimeTerrainTexture&&material instanceof THREE.MeshStandardMaterial){
+     material.map?.dispose();material.normalMap?.dispose();material.roughnessMap?.dispose();material.map=null;material.normalMap=null;material.roughnessMap=null;material.dispose();
+    } else if(material instanceof THREE.MeshBasicMaterial&&material.map){material.map.dispose();material.map=null;}
    }
   }
  }
@@ -376,9 +398,19 @@ function sampleVehicleSurface(position:THREE.Vector3,rotation:THREE.Quaternion,d
  return{friction,rolling,label:labels.size===1?[...labels][0]:'MIXED SURFACE',samples:offsets.length};
 }
 function addRoad(points:THREE.Vector3[],width:number,color:number,friction:number,label:string){
- if(points.length<2)return;const vertices:number[]=[],indices:number[]=[];
- for(let i=0;i<points.length;i++){const before=points[Math.max(0,i-1)],after=points[Math.min(points.length-1,i+1)],t=new THREE.Vector3(after.x-before.x,0,after.z-before.z).normalize(),side=new THREE.Vector3(-t.z,0,t.x).multiplyScalar(width*.5),p=points[i];vertices.push(p.x+side.x,p.y+.045,p.z+side.z,p.x-side.x,p.y+.045,p.z-side.z);if(i<points.length-1){const n=i*2;indices.push(n,n+2,n+1,n+1,n+2,n+3);}}
- const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geometry.setIndex(indices);geometry.computeVertexNormals();const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color,roughness:.88,side:THREE.DoubleSide}));mesh.receiveShadow=true;scene.add(mesh);arenaMeshes.push(mesh);
+ if(points.length<2)return;const vertices:number[]=[],uvs:number[]=[],indices:number[]=[];let distance=0;
+ for(let i=0;i<points.length;i++){
+  const before=points[Math.max(0,i-1)],after=points[Math.min(points.length-1,i+1)],t=new THREE.Vector3(after.x-before.x,0,after.z-before.z).normalize(),side=new THREE.Vector3(-t.z,0,t.x).multiplyScalar(width*.5),p=points[i];
+  if(i>0)distance+=p.distanceTo(points[i-1]);
+  vertices.push(p.x+side.x,p.y+.045,p.z+side.z,p.x-side.x,p.y+.045,p.z-side.z);
+  uvs.push(distance/4,0,distance/4,width/4);
+  if(i<points.length-1){const n=i*2;indices.push(n,n+2,n+1,n+1,n+2,n+3);}
+ }
+ const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geometry.setIndex(indices);geometry.computeVertexNormals();
+ const low=label.toLowerCase(),assetId=low.includes('dirt')||low.includes('packed')?'dirt':low.includes('gravel')?'gravel_road':'asphalt_02';
+ const maps=terrainTextureSet(assetId,1,1);
+ const material=new THREE.MeshStandardMaterial({color:maps?0xffffff:color,map:maps?.map??null,normalMap:maps?.normal??null,normalScale:new THREE.Vector2(.32,.32),roughness:.88,side:THREE.DoubleSide});
+ const mesh=new THREE.Mesh(geometry,material);mesh.receiveShadow=true;mesh.userData.runtimeTerrainTexture=Boolean(maps);mesh.userData.terrainAsset=maps?assetId:'procedural';scene.add(mesh);arenaMeshes.push(mesh);
  const body=world.createRigidBody(RAPIER.RigidBodyDesc.fixed());world.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices)).setFriction(friction),body);addArenaBody(body);
  for(let i=0;i<points.length-1;i++){const a=points[i],b=points[i+1],pad=width*.55;addSurfaceZone(Math.min(a.x,b.x)-pad,Math.max(a.x,b.x)+pad,Math.min(a.z,b.z)-pad,Math.max(a.z,b.z)+pad,friction,label);}
 }
@@ -445,7 +477,7 @@ function terrainHeightAt(id:string,x:number,z:number){
  if(id==='industrial')return .005+.012*Math.sin(x*.22)*Math.cos(z*.2);
  return .015+.008*Math.sin(x*.2)*Math.cos(z*.2);
 }
-function createTerrainTexture(id:string){
+function createProceduralTerrainTexture(id:string){
  const size=512,canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;
  const ctx=canvas.getContext('2d')!;
  const image=ctx.createImageData(size,size);
@@ -485,6 +517,14 @@ function createTerrainTexture(id:string){
  texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
  texture.needsUpdate=true;return texture;
 }
+function createTerrainTexture(id:string):TerrainTextureSet{
+ const assetId=terrainAssetByArena[id];
+ const scanned=assetId?terrainTextureSet(assetId,18,18):undefined;
+ if(scanned)return scanned;
+ const map=createProceduralTerrainTexture(id);
+ map.wrapS=THREE.RepeatWrapping;map.wrapT=THREE.RepeatWrapping;map.repeat.set(3,3);
+ return{map};
+}
 
 function buildTerrain(a:ArenaDef){
  const segments=64,extent=50,side=segments+1,vertices:number[]=[],colors:number[]=[],indices:number[]=[];
@@ -507,7 +547,7 @@ function buildTerrain(a:ArenaDef){
   colors.push(color.r,color.g,color.b);
   if(row<segments&&col<segments){const i=row*side+col;indices.push(i,i+side,i+1,i+1,i+side,i+side+1);}
  }
- const texture=createTerrainTexture(a.id);
+ const textures=createTerrainTexture(a.id);
  const uvs:number[]=[];
  for(let row=0;row<side;row++)for(let col=0;col<side;col++)uvs.push(col/segments,row/segments);
  const geometry=new THREE.BufferGeometry();
@@ -515,9 +555,16 @@ function buildTerrain(a:ArenaDef){
  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
  geometry.setIndex(indices);geometry.computeVertexNormals();
- const terrainMaterial=new THREE.MeshStandardMaterial({vertexColors:true,map:texture,roughness:a.id==='ice'?.28:a.id==='neon'?.48:.94,metalness:a.id==='ice'?.14:.015});
+ const hasScannedTexture=Boolean(textures.normal);
+ const terrainMaterial=new THREE.MeshStandardMaterial({
+  color:0xffffff,vertexColors:!hasScannedTexture,map:textures.map,normalMap:textures.normal??null,
+  normalScale:new THREE.Vector2(a.id==='ice'?.24:.42,a.id==='ice'?.24:.42),
+  roughness:a.id==='ice'?.42:a.id==='neon'?.48:.92,metalness:a.id==='ice'?.08:.01
+ });
  const mesh=new THREE.Mesh(geometry,terrainMaterial);
- mesh.receiveShadow=true;mesh.castShadow=false;mesh.userData.runtimeTerrain=true;mesh.userData.runtimeTerrainTexture=true;scene.add(mesh);arenaMeshes.push(mesh);
+ mesh.receiveShadow=true;mesh.castShadow=false;mesh.userData.runtimeTerrain=true;mesh.userData.runtimeTerrainTexture=true;mesh.userData.terrainAsset=terrainAssetByArena[a.id]??'procedural';scene.add(mesh);arenaMeshes.push(mesh);
+ $('game').dataset.terrainTextureAsset=mesh.userData.terrainAsset;
+ $('game').dataset.terrainNormalMapped=String(Boolean(textures.normal));
  const body=world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
  world.createCollider(RAPIER.ColliderDesc.trimesh(new Float32Array(vertices),new Uint32Array(indices)).setFriction(a.friction).setRestitution(.02),body);addArenaBody(body);
  $('game').dataset.terrainVertices=String(side*side);
@@ -849,7 +896,7 @@ function frame(now:number) {
  updatePhysics(dt);
  const p=carModel.root.position;
  const speedNow=carBody?Math.hypot(carBody.linvel().x,carBody.linvel().y,carBody.linvel().z):0;
- if(impactHandled&&now<replayUntil){const front=(now-replayStarted)/(replayUntil-replayStarted)<.5,forward=new THREE.Vector3(0,0,-1).applyQuaternion(carModel.root.quaternion),shot=p.clone().addScaledVector(forward,front?7.5:-8.5);shot.y+=front?2.3:3;camera.position.lerp(shot,1-Math.pow(.001,dt));camera.fov=THREE.MathUtils.damp(camera.fov,front?40:43,4,dt);camera.updateProjectionMatrix();camera.lookAt(p.x,p.y+.55,p.z);$('objective').innerHTML='<i></i><span>CRASH REPLAY</span> '+(front?'FRONT IMPACT VIEW':'REAR IMPACT VIEW');}else{const desired=new THREE.Vector3(p.x+3.5+steering*.3,p.y+7.8,p.z+16.5+Math.min(2.1,speedNow*.045));camera.position.lerp(desired,1-Math.pow(.001,dt));const targetFov=43+Math.min(4,speedNow*.13);camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,3.4,dt);camera.updateProjectionMatrix();camera.lookAt(p.x,p.y+2.7,p.z-5.5);}
+ if(impactHandled&&now<replayUntil){const front=(now-replayStarted)/(replayUntil-replayStarted)<.5,forward=new THREE.Vector3(0,0,-1).applyQuaternion(carModel.root.quaternion),shot=p.clone().addScaledVector(forward,front?7.5:-8.5);shot.y+=front?2.3:3;camera.position.lerp(shot,1-Math.pow(.001,dt));camera.fov=THREE.MathUtils.damp(camera.fov,front?40:43,4,dt);camera.updateProjectionMatrix();camera.lookAt(p.x,p.y+.55,p.z);$('objective').innerHTML='<i></i><span>CRASH REPLAY</span> '+(front?'FRONT IMPACT VIEW':'REAR IMPACT VIEW');}else{const desired=new THREE.Vector3(p.x+3.2+steering*.3,p.y+7.2,p.z+15.2+Math.min(1.8,speedNow*.04));camera.position.lerp(desired,1-Math.pow(.001,dt));const targetFov=43+Math.min(4,speedNow*.13);camera.fov=THREE.MathUtils.damp(camera.fov,targetFov,3.4,dt);camera.updateProjectionMatrix();camera.lookAt(p.x,p.y+1.15,p.z-4.6);}
  if(shake>0){camera.position.x+=(Math.random()-.5)*shake*.3;camera.position.y+=(Math.random()-.5)*shake*.23;}
  if(impactFlash>0)renderer.toneMappingExposure=1.1+impactFlash*.3;else renderer.toneMappingExposure=1.1;
  renderer.render(scene,camera);
@@ -973,6 +1020,7 @@ async function start() {
  world=new RAPIER.World({x:0,y:-9.81,z:0});eventQueue=new RAPIER.EventQueue(true);
  world.integrationParameters.numSolverIterations=6;
  initThree();
+ await loadTerrainTextureAssets();
  initUI();
  await initializePlatformBridge();
  buildArena();

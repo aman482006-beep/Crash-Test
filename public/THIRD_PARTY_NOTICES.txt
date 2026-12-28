@@ -9,3 +9,16 @@ Source: https://sketchfab.com/3d-models/bmw-m4-competition-m-package-5c0a2dafb1a
 License: Creative Commons Attribution 4.0 International (CC BY 4.0)
 https://creativecommons.org/licenses/by/4.0/
 The web-optimized derivative is downloaded from a pinned source revision and verified by SHA-256 during the build. Runtime changes tint the body paint, hide the source livery overlay, darken the wheel finish, and rotate/scale the model to game coordinates. See public/models/ATTRIBUTION.md.
+
+
+## Terrain surface texture assets (Poly Haven)
+
+The following 1K diffuse and OpenGL normal-map textures are from Poly Haven and are released under CC0 1.0 Universal. Files are downloaded at build time from pinned direct URLs and SHA-256 checked; the game does not make runtime requests to Poly Haven. Source asset pages:
+- Asphalt 02 — https://polyhaven.com/a/asphalt_02
+- Pavement 02 — https://polyhaven.com/a/pavement_02
+- Sand 02 — https://polyhaven.com/a/sand_02
+- Snow 02 — https://polyhaven.com/a/snow_02
+- Forrest Ground 01 — https://polyhaven.com/a/forrest_ground_01
+- Gravel Road — https://polyhaven.com/a/gravel_road
+- Mud Forest — https://polyhaven.com/a/mud_forest
+- License — https://creativecommons.org/publicdomain/zero/1.0/

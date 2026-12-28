@@ -371,3 +371,13 @@
 - **Change:** Moved the desert spawn to x=0, z=14, yaw=-1.02, aligned with the central packed-dirt route and clear of the generated rock positions. The chase camera remains inside the ±48 arena bounds. Updated the desktop smoke precondition to assert the new spawn region; the throttle movement assertion remains unchanged.
 - **Validation status:** This change has not yet run through CI. TypeScript/Vite build, desktop/mobile browser smoke, scene screenshots and package checks are pending. No new build or deployment is claimed as verified.
 - **Risks:** The generated quarry rocks remain procedural and can still create difficult passages elsewhere. The smoke check proves one launch lane is clear and the BMW moves; it does not prove every route segment is obstacle-free or that mobile devices behave identically. Procedural terrain/textures remain approximations; suspension is not a verified four-wheel spring system and M4 crumpling remains visual, not FEM/soft-body deformation.
+
+
+## 2026-12-28 — scanned biome textures and road materials
+
+- Replaced generated ground noise as the primary terrain surface for seven maps with locally packaged 1K Poly Haven CC0 diffuse + OpenGL normal maps: asphalt/concrete, urban pavement, desert sand, snow, coastal forest floor, mountain gravel and muddy forest ground. Neon Grid retains the generated luminous pattern.
+- Added matching scanned asphalt/dirt/gravel materials to driveable road ribbons with world-distance UVs, normal mapping and map-specific surface labels. This makes the visible road itself a distinct material, rather than only the surrounding ground.
+- Added build-time direct downloads with expected file lengths and pinned SHA-256 hashes; no runtime external asset requests. Terrain and road maps are cloned per arena and disposed on reset while the source textures remain cached.
+- Corrected the desert throttle smoke assertion to measure true 2D horizontal displacement so angled roads are tested properly. Tightened chase-camera target to keep the BMW visibly higher in the screen while remaining inside arena walls.
+- Poly Haven sources and CC0 attribution appended to THIRD_PARTY_NOTICES. CI and visual review pending.
+- Limits unchanged: the scene still uses procedural terrain grid and hand-built low-poly structures; scanned materials improve surface detail but do not make the environment photorealistic. Suspension and front crumpling remain approximations.
