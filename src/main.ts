@@ -319,7 +319,18 @@ function resetWorldObjects() {
  targets=[];
 }
 function getArenaSpawn(){
- const positions:[number,number,number][]=[[-4,40,0],[0,40,0],[-40,34,0],[-20,44,0],[-42,42,0],[0,42,0],[-42,38,0],[-40,34,-Math.PI/2]];
+ // Spawn and chase camera must both remain inside the arena perimeter. A spawn too
+ // close to z=+49 placed the chase camera behind the full-width rear wall, hiding the car.
+ const positions:[number,number,number][]=[
+  [-4,30,0],       // Industrial: straight concrete test lane
+  [-42,28,-.65],   // Desert: enter along the sandy canyon route
+  [-24,18,-.7],    // Ice: frozen valley road
+  [-12,30,-.7],    // Coastal: elevated island road, clear of the water zone
+  [-28,30,.35],    // Mountain: first elevated switchback
+  [0,0,0],         // City: central road intersection
+  [-26,20,-Math.PI/2], // Forest: dirt trail
+  [-28,24,-Math.PI/2]  // Neon: open drift pad
+ ];
  const [x,z,yaw]=positions[selectedArena]||positions[0];
  return{x,y:terrainHeightAt(arenas[selectedArena].id,x,z)+.62,z,yaw};
 }

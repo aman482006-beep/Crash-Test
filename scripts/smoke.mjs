@@ -57,11 +57,17 @@ try {
   for (let i=0;i<arenaCount;i++) {
     await page.locator('[data-arena="'+i+'"]').click();
     if(!(await page.locator('[data-arena="'+i+'"]').getAttribute('class'))?.includes('active')) throw new Error('Arena selection failed for index '+i);
+    await page.waitForTimeout(540); // Let the follow camera settle and publish the QA frame sample.
     const terrain = await page.locator('#game').evaluate(el => ({
       map:el.dataset.mapId, vertices:Number(el.dataset.terrainVertices), triangles:Number(el.dataset.terrainTriangles),
-      min:Number(el.dataset.terrainMin), max:Number(el.dataset.terrainMax), collider:el.dataset.terrainCollider
+      min:Number(el.dataset.terrainMin), max:Number(el.dataset.terrainMax), collider:el.dataset.terrainCollider,
+      car:[Number(el.dataset.carX),Number(el.dataset.carY),Number(el.dataset.carZ)],
+      camera:(el.dataset.cameraPosition||'').split(',').map(Number),
+      carMeshNdc:(el.dataset.carMeshNdc||'').split(',').map(Number)
     }));
     if(terrain.collider!=='true'||terrain.vertices<4000||terrain.triangles<8000||!Number.isFinite(terrain.min)||!Number.isFinite(terrain.max)) throw new Error('Map '+i+' did not build a terrain mesh and Rapier trimesh collider: '+JSON.stringify(terrain));
+    if(terrain.camera.length!==3||!terrain.camera.every(Number.isFinite)||Math.abs(terrain.camera[0])>48||Math.abs(terrain.camera[2])>48)throw new Error('Map '+i+' puts the chase camera outside the perimeter, behind a wall: '+JSON.stringify(terrain));
+    if(terrain.carMeshNdc.length!==4||!terrain.carMeshNdc.every(Number.isFinite)||terrain.carMeshNdc[0]<-1||terrain.carMeshNdc[1]>1||terrain.carMeshNdc[2]<-1||terrain.carMeshNdc[3]>1)throw new Error('Map '+i+' does not keep the M4 model inside the camera frame: '+JSON.stringify(terrain));
     terrainProfiles.push(terrain);
   }
   const terrainRange = id => {const t=terrainProfiles.find(p=>p.map===id);return t?t.max-t.min:0;};
@@ -91,7 +97,7 @@ try {
   await page.locator('#power').fill('100');
   await page.locator('#launch').click();
   await page.locator('#scene').click({position:{x:520,y:360}});
-  const startX=Number(await page.locator('#game').getAttribute('data-car-x'));const startZ=Number(await page.locator('#game').getAttribute('data-car-z'));if(Math.abs(startX)>10||startZ<35)throw new Error('Desert M4 spawn is not in the clear central launch lane: x='+startX+' z='+startZ);await page.keyboard.down('w');
+  const startX=Number(await page.locator('#game').getAttribute('data-car-x'));const startZ=Number(await page.locator('#game').getAttribute('data-car-z'));if(startX> -30||startX< -47||startZ<20||startZ>36)throw new Error('Desert M4 spawn is not on the inward-facing canyon approach: x='+startX+' z='+startZ);await page.keyboard.down('w');
   try {await page.waitForFunction(()=>Number(document.querySelector('#game')?.dataset.throttle)===1,{timeout:5000});}
   catch {const debug=await page.locator('#game').evaluate(e=>({throttle:e.dataset.throttle,launched:e.dataset.launched,focus:document.activeElement?.tagName,activeId:document.activeElement?.id}));throw new Error('W throttle input was not received: '+JSON.stringify(debug));}
   await page.waitForTimeout(6500);await page.keyboard.up('w');
