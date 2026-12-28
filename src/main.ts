@@ -1210,9 +1210,13 @@ function deformM4Front(speed:number){
     // transforms, so a local offset is not a reliable world-displacement cap.
     const displacement=worldPoint.distanceTo(restWorld);
     if(displacement>.8)worldPoint.copy(restWorld).lerp(worldPoint,.8/displacement);
+    // Capture the displacement while both points are still in world space.
+    // mesh.worldToLocal mutates worldPoint; measuring after that conversion mixes
+    // coordinate spaces and can report a false multi-unit displacement.
+    const boundedWorldDisplacement=restWorld.distanceTo(worldPoint);
     const local=mesh.worldToLocal(worldPoint);
     attr.setXYZ(i,local.x,local.y,local.z);
-    maxWorldDisplacement=Math.max(maxWorldDisplacement,restWorld.distanceTo(worldPoint));
+    maxWorldDisplacement=Math.max(maxWorldDisplacement,boundedWorldDisplacement);
    }else{
     attr.setXYZ(i,original.x,original.y,original.z);
    }
