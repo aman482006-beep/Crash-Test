@@ -389,3 +389,11 @@
 - Increased the asset smoke requirement to eight texture sets (seven environment ground assets plus dirt) and kept the existing four-wheel response, collision, replay and eight-map checks.
 - Shifted the chase camera aim closer to the M4 so it occupies a less bottom-heavy portion of the frame while keeping the camera inside perimeter bounds.
 - Full build, desktop/mobile smoke and package checks pending for this follow-up commit.
+
+
+## 2026-12-28 — lazy-load biome PBR maps on map selection
+
+- **Performance finding:** Browser resource timing showed the initial game startup downloading all 14 diffuse/normal images for eight texture sets (about 14 MB) before the welcome screen became playable. This is unnecessary for a player starting on the industrial map.
+- **Change:** Startup now loads only industrial asphalt. Each map selector requests only its own ground texture and the matching road-surface texture set, using a de-duplicated promise cache so repeated selections do not refetch. Texture maps remain local files in the Vercel/Playgama build; no runtime CDN dependency. The smoke suite waits for each selected map's normal map to become active before checking its terrain state.
+- **Validation:** Desktop/mobile smoke, repeat map selection, first-use map load time and package-size checks are pending.
+- **Trade-off:** First entry into a non-default map can show a short loading toast while its 1K textures decode. Returning to a visited map is cached in memory. The procedural texture remains a fallback if a local image fails to load.

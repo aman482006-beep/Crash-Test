@@ -74,7 +74,9 @@ let fixedAccumulator = 0, lastTime = 0, shake = 0, launchStartedAt = 0, resultDu
 const materialCache = new Map<string,THREE.MeshStandardMaterial>();
 type TerrainTextureSet={map:THREE.Texture;normal?:THREE.Texture};
 const terrainTextureCache=new Map<string,TerrainTextureSet>();
+const terrainTextureLoads=new Map<string,Promise<void>>();
 const terrainAssetByArena:Record<string,string>={industrial:'asphalt_02',city:'pavement_02',desert:'sand_02',ice:'snow_02',coastal:'forrest_ground_01',mountain:'gravel_road',forest:'mud_forest'};
+const roadAssetsByArena:Record<string,string[]>={industrial:['asphalt_02'],city:['asphalt_02'],desert:['dirt'],ice:['asphalt_02'],coastal:['asphalt_02'],mountain:['asphalt_02'],forest:['dirt'],neon:[]};
 function cloneTerrainTexture(texture:THREE.Texture,repeatX=1,repeatY=1){
  const clone=texture.clone();clone.wrapS=THREE.RepeatWrapping;clone.wrapT=THREE.RepeatWrapping;clone.repeat.set(repeatX,repeatY);clone.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());clone.needsUpdate=true;return clone;
 }
@@ -82,16 +84,28 @@ function terrainTextureSet(assetId:string,repeatX=1,repeatY=1):TerrainTextureSet
  const asset=terrainTextureCache.get(assetId);if(!asset)return undefined;
  return{map:cloneTerrainTexture(asset.map,repeatX,repeatY),normal:asset.normal?cloneTerrainTexture(asset.normal,repeatX,repeatY):undefined};
 }
-async function loadTerrainTextureAssets(){
+async function loadTerrainTextureAssets(requestedIds:string[]=['asphalt_02']){
  const loader=new THREE.TextureLoader();
- const ids=['asphalt_02','pavement_02','sand_02','snow_02','forrest_ground_01','gravel_road','mud_forest','dirt'];
- await Promise.all(ids.map(async id=>{
-  const [map,normal]=await Promise.all([loader.loadAsync('/textures/polyhaven/'+id+'_diff_1k.jpg'),loader.loadAsync('/textures/polyhaven/'+id+'_nor_gl_1k.jpg')]);
-  map.colorSpace=THREE.SRGBColorSpace;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-  normal.colorSpace=THREE.NoColorSpace;normal.wrapS=normal.wrapT=THREE.RepeatWrapping;normal.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-  terrainTextureCache.set(id,{map,normal});
+ await Promise.all([...new Set(requestedIds)].map(async id=>{
+  if(terrainTextureCache.has(id))return;
+  let pending=terrainTextureLoads.get(id);
+  if(!pending){
+   pending=(async()=>{
+    try{
+     const [map,normal]=await Promise.all([loader.loadAsync('/textures/polyhaven/'+id+'_diff_1k.jpg'),loader.loadAsync('/textures/polyhaven/'+id+'_nor_gl_1k.jpg')]);
+     map.colorSpace=THREE.SRGBColorSpace;map.wrapS=map.wrapT=THREE.RepeatWrapping;map.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+     normal.colorSpace=THREE.NoColorSpace;normal.wrapS=normal.wrapT=THREE.RepeatWrapping;normal.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+     terrainTextureCache.set(id,{map,normal});
+    }catch(error){terrainTextureLoads.delete(id);console.warn('Terrain PBR map unavailable; using generated fallback for '+id,error);}
+   })();
+   terrainTextureLoads.set(id,pending);
+  }
+  await pending;
  }));
  $('game').dataset.terrainTextureAssets=String(terrainTextureCache.size);
+}
+function textureAssetsForArena(id:string){
+ return [...new Set([terrainAssetByArena[id],...(roadAssetsByArena[id]||[])].filter((value):value is string=>Boolean(value)))];
 }
 const M4_MODEL_URL='/models/bmw-m4.web.glb';
 const m4Loader=new GLTFLoader();
@@ -633,7 +647,12 @@ function renderSelectors() {
  $('vehicle-list').innerHTML=cars.map((c,i)=>'<button class="vehicle '+(i===selectedCar?'active':'')+'" data-car="'+i+'"><span>'+carEmojis[i]+'</span><b>'+c.name+'</b><small>'+['BALANCED','HIGH SPEED','HEAVY HITTER','OFF-ROAD','UTILITY','MAXIMUM MASS','HEAVY DUTY'][i]+'</small></button>').join('');
  $('map-list').innerHTML=arenas.map((a,i)=>'<button class="arena-choice '+(i===selectedArena?'active':'')+'" data-arena="'+i+'"><span class="arena-icon">'+a.icon+'</span><span><b>'+a.name+'</b><small>'+a.subtitle+'</small></span><i>›</i></button>').join('');
  document.querySelectorAll<HTMLButtonElement>('[data-car]').forEach(b=>b.onclick=()=>{selectedCar=Number(b.dataset.car);rebuildTest();toast(cars[selectedCar].name+' READY');});
- document.querySelectorAll<HTMLButtonElement>('[data-arena]').forEach(b=>b.onclick=()=>{selectedArena=Number(b.dataset.arena);rebuildTest();});
+ document.querySelectorAll<HTMLButtonElement>('[data-arena]').forEach(b=>b.onclick=()=>{
+  const next=Number(b.dataset.arena);selectedArena=next;toast('LOADING '+arenas[next].name+' SURFACE');
+  void loadTerrainTextureAssets(textureAssetsForArena(arenas[next].id)).then(()=>{
+   if(selectedArena===next)rebuildTest();
+  });
+ });
 }
 function playTone(freq:number,duration:number,type:OscillatorType='sine',volume=.05) {
  if(!soundOn||!platformAudioEnabled||platformPaused)return;
@@ -1020,7 +1039,7 @@ async function start() {
  world=new RAPIER.World({x:0,y:-9.81,z:0});eventQueue=new RAPIER.EventQueue(true);
  world.integrationParameters.numSolverIterations=6;
  initThree();
- await loadTerrainTextureAssets();
+ await loadTerrainTextureAssets(['asphalt_02']);
  initUI();
  await initializePlatformBridge();
  buildArena();
