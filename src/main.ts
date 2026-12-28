@@ -702,7 +702,7 @@ function updatePhysics(dt:number){
  if(!world)return;
  if(launched&&!impactHandled){
   const d=cars[selectedCar],p0=carBody.translation(),v0=carBody.linvel(),r0=carBody.rotation(),q=new THREE.Quaternion(r0.x,r0.y,r0.z,r0.w),forward=new THREE.Vector3(0,0,-1).applyQuaternion(q).setY(0).normalize(),right=new THREE.Vector3(1,0,0).applyQuaternion(q).setY(0).normalize();
-  const surface=sampleVehicleSurface(p0,q,d),grip=THREE.MathUtils.clamp(surface.friction*d.grip,.06,1.25),velocity=new THREE.Vector3(v0.x,v0.y,v0.z),forwardSpeed=velocity.dot(forward),lateralSpeed=velocity.dot(right);currentSurface=surface.label;carCollider.setFriction(grip);
+  const surface=sampleVehicleSurface(new THREE.Vector3(p0.x,p0.y,p0.z),q,d),grip=THREE.MathUtils.clamp(surface.friction*d.grip,.06,1.25),velocity=new THREE.Vector3(v0.x,v0.y,v0.z),forwardSpeed=velocity.dot(forward),lateralSpeed=velocity.dot(right);currentSurface=surface.label;carCollider.setFriction(grip);
   $('game').dataset.wheelSurfaceSamples=String(surface.samples);$('game').dataset.wheelGrip=surface.friction.toFixed(3);$('game').dataset.rollingResistance=surface.rolling.toFixed(3);
   if(selectedArena===3&&p0.x< -27){resetCarOnly();toast('COASTLINE · WATER IS NOT DRIVABLE');return;}
   if(throttle>0){const f=d.mass*8.8*d.power*(launchPower/100)*throttle*dt*(1-surface.rolling*.45);carBody.applyImpulse({x:forward.x*f,y:0,z:forward.z*f},true);}

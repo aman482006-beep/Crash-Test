@@ -323,3 +323,10 @@
 - **QA capture fix:** Actions run [51977805709](https://github.com/aman482006-beep/Crash-Test/actions/runs/51977805709) passed Node/dependency setup, TypeScript and production build, then failed at the full-page screenshot call in headless SwiftShader after 60s, after fonts reported loaded. This was not a reported movement/collision assertion failure. In QA mode only, preserve the WebGL drawing buffer and save the rendered scene canvas directly to PNG; this avoids relying on the slow page compositor for CI evidence.
 - **Validation to add:** assert every map builds a real terrain mesh and Rapier collider, height variation is present on desert/ice/mountain/forest/coast, and all four wheel contact samples are reported during driving. Full CI is pending.
 - **Limits:** Terrain is procedural vertex-grid geometry, not a photogrammetric landscape or scanned real-world location. Suspension is still simplified chassis/collider contact rather than a validated four-wheel suspension rig. Damage is still the existing visual front-shell compression approximation, not a full FEM/soft-body crumple solver. No physical-device 60 FPS claim is made.
+
+
+## 2026-12-28 10:20 IST — convert Rapier translation before wheel sampling
+
+- **CI failure:** Run [52226471871](https://github.com/aman482006-beep/Crash-Test/actions/runs/52226471871) failed TypeScript at the new four-wheel surface sampler. Rapier's `RigidBody.translation()` returns a Rapier `Vector`, not a Three.js `Vector3`.
+- **Fix:** Convert the Rapier x/y/z translation explicitly to `new THREE.Vector3(...)` at the sampling boundary. No physics behaviour or test assertions were relaxed.
+- **Validation:** A fresh production build and full desktop/mobile smoke run are pending.
